@@ -327,11 +327,20 @@ function serveStatic(req, res, url) {
     if (err) { // SPA: qualquer rota do site abre o app
       return fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (e2, html) => {
         if (e2) { res.writeHead(404); return res.end('Não achei.'); }
-        res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' }); res.end(html);
+        res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache, must-revalidate' }); res.end(html);
       });
     }
     const ext = path.extname(file);
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400' });
+    // HTML/JS/CSS sempre revalidam: nunca misturar página nova com código velho em cache.
+    const revalida = ['.html', '.js', '.css'].includes(ext);
+    const etag = '"' + data.length + '-' + crypto.createHash('sha1').update(data).digest('hex').slice(0, 16) + '"';
+    const headers = {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Cache-Control': revalida ? 'no-cache, must-revalidate' : 'public, max-age=86400',
+      ETag: etag,
+    };
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
+    res.writeHead(200, headers);
     res.end(data);
   });
 }
