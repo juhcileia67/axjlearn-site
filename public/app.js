@@ -9,7 +9,7 @@ let googleClientId = null, googleConfigChecked = false, googleScriptPromise = nu
 let state = loadLocal();
 let chatMsgs = [];
 
-function emptyState(){ return { profile:{}, progress:{}, saved:[], notes:[], projects:[], achievements:[], communityPosts:[], updatedAt:null }; }
+function emptyState(){ return { profile:{}, progress:{}, saved:[], notes:[], projects:[], achievements:[], communityPosts:[], assessments:{}, certificates:[], updatedAt:null }; }
 function loadLocal(){ try { return { ...emptyState(), ...JSON.parse(localStorage.getItem('axjlearn-state') || '{}') }; } catch { return emptyState(); } }
 async function saveState(){
   localStorage.setItem('axjlearn-state', JSON.stringify(state));
@@ -21,7 +21,8 @@ async function api(path, opts){
   if (!r.ok) throw new Error(data.erro || 'Algo deu errado. Tenta de novo.');
   return data;
 }
-const doneCount = () => Object.values(state.progress).filter(v => v === 'done').length;
+const certificadoDe = id => (state.certificates || []).find(c => c.courseId === id);
+const doneCount = () => Object.entries(state.progress).filter(([k,v]) => v === 'done' && (!k.startsWith('curso:') || certificadoDe(k.slice(6)))).length;
 const xp = () => doneCount() * 50 + state.saved.length * 5;
 
 function modal(html, variante){
@@ -73,15 +74,140 @@ document.addEventListener('keydown', e => {
   if ($('#continuarSite')) continueOnSite(); else closeModal();
 });
 
+/* ---------- AXIA: contexto, regra e bolha flutuante do site ---------- */
+let contextoAtual = { modo:'cotidiano', tela:'inicio' };
+let bolhaMsgs = [];
+try { bolhaMsgs = JSON.parse(localStorage.getItem('axjlearn-bolha') || '[]'); } catch { bolhaMsgs = []; }
+function setContexto(ctx){ contextoAtual = { modo:'cotidiano', ...ctx }; atualizarBolha(); }
+function contextoCurso(c, parte){ return { modo:'curso', tela:'curso', curso:c.title, aula:parte || '' }; }
+function localAxiaReply(texto, ctx){
+  const t = String(texto || '').toLowerCase();
+  const emCurso = ctx && ['curso','avaliacao','guia'].includes(ctx.modo);
+  if (emCurso) {
+    if (/(resposta|responde|faz pra mim|qual é|quanto dá|me dá)/.test(t))
+      return 'Eu não vou te dar a resposta na lata, porque aí tu não aprende de verdade 💜 Vamos por partes: o que tu já tentou até aqui? Me conta teu raciocínio, mesmo incompleto, que eu te dou a próxima dica.';
+    if (/(não entendi|nao entendi|travei|difícil|dificil)/.test(t))
+      return 'Sem problema, travar faz parte. Vamos diminuir o passo: qual é a primeira coisinha dessa parte que tu consegue me explicar com tuas palavras? A partir daí eu explico o conceito com um exemplo diferente.';
+    return 'Boa pergunta. Antes de eu explicar, me diz: o que tu acha que acontece aqui? Tenta do teu jeito, sem medo de errar, que eu guio a partir da tua tentativa.';
+  }
+  if (/(^|\b)(oi|olá|ola|bom dia|boa tarde|boa noite)\b/.test(t)) return 'Oi! Que bom te ver 💜 Me conta: o que tu quer aprender ou resolver hoje?';
+  if (/arroz/.test(t)) return 'Arroz soltinho: 1 xícara de arroz pra 2 de água quente, refoga no alho, ferve, abaixa o fogo, tampa 12 a 15 minutos e espera 5 tampado antes de soltar com o garfo. Quer que eu te acompanhe passo a passo no guia?';
+  if (/pix/.test(t)) return 'Pix com segurança: confere nome de quem recebe e valor antes de confirmar, e nunca passa código que chega por SMS pra ninguém. Se o nome estiver diferente do esperado, para e confere.';
+  if (/(obrigad|valeu)/.test(t)) return 'Imagina 💜 Tô aqui contigo. Quer continuar no que tu estava fazendo ou começar outra coisa?';
+  return 'Entendi. Me conta um pouquinho mais do que tu precisa, do teu jeito mesmo, que eu te ajudo direto — e se virar curso, eu monto o caminho contigo.';
+}
+async function askAxia(messages, ctx){
+  try {
+    const d = await api('/api/axia/chat', { method:'POST', body: JSON.stringify({ messages, contexto: ctx || contextoAtual }) });
+    return d.reply;
+  } catch (err) {
+    if (/ligada no servidor/.test(err.message)) return localAxiaReply(messages[messages.length - 1].content, ctx || contextoAtual);
+    throw err;
+  }
+}
+function bolhaContextoTexto(){
+  if (contextoAtual.modo === 'curso') return 'Curso: ' + (contextoAtual.curso || '') + ' · eu guio, não dou resposta pronta 💜';
+  if (contextoAtual.modo === 'avaliacao') return 'Avaliação final · dicas sim, resposta pronta não 💜';
+  if (contextoAtual.modo === 'guia') return 'Guia: ' + (contextoAtual.guia || '') + ' · pergunta sem vergonha';
+  return 'Conversa livre · pergunta do teu jeito';
+}
+function renderBolhaMsgs(){
+  const box = $('#bolhaMsgs'); if (!box) return;
+  box.innerHTML = bolhaMsgs.map(m => `<div class="msg ${m.role==='user'?'eu':'axia'}">${esc(m.content)}</div>`).join('')
+    || '<div class="msg axia">Oi! Eu sou a AXIA 💜 Pode conversar comigo aqui, sem sair do que tu está fazendo.</div>';
+  box.scrollTop = box.scrollHeight;
+}
+function posicionarPainelBolha(){
+  const wrap = $('#axiaBolha'); if (!wrap) return;
+  const r = wrap.getBoundingClientRect();
+  wrap.classList.toggle('painel-esquerda', r.left < 210);
+  wrap.classList.toggle('painel-abaixo', r.top < 420 && !!wrap.style.top);
+}
+function atualizarBolha(){
+  const wrap = $('#axiaBolha'); if (!wrap) return;
+  wrap.hidden = !user;
+  const reabrir = $('#axiaReabrir'); if (reabrir && user && wrap.dataset.fechada !== '1') reabrir.hidden = true;
+  const ctx = $('#bolhaContexto'); if (ctx) ctx.textContent = bolhaContextoTexto();
+  posicionarPainelBolha();
+  renderBolhaMsgs();
+}
+function abrirBolha(ctx){
+  if (ctx) contextoAtual = { modo:'cotidiano', ...ctx };
+  const wrap = $('#axiaBolha'); if (!wrap) return;
+  wrap.dataset.fechada = '';
+  wrap.hidden = !user;
+  $('#axiaReabrir').hidden = true;
+  $('#bolhaPainel').hidden = false;
+  atualizarBolha();
+  const campo = $('#bolhaInput'); if (campo) setTimeout(() => campo.focus(), 60);
+}
+window.abrirBolha = abrirBolha;
+function initBolha(){
+  const wrap = $('#axiaBolha'), painel = $('#bolhaPainel'), botao = $('#bolhaBotao');
+  if (!wrap || wrap.dataset.pronta) return;
+  wrap.dataset.pronta = '1';
+  try {
+    const pos = JSON.parse(localStorage.getItem('axjlearn-bolha-pos') || 'null');
+    if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) { wrap.style.left = pos.x + 'px'; wrap.style.top = pos.y + 'px'; wrap.style.right = 'auto'; wrap.style.bottom = 'auto'; }
+  } catch {}
+  botao.onclick = () => { if (!wrap.dataset.arrastou) { painel.hidden = !painel.hidden; if (!painel.hidden) atualizarBolha(); } };
+  $('#bolhaMinimizar').onclick = () => { painel.hidden = true; };
+  $('#bolhaFechar').onclick = () => { painel.hidden = true; wrap.hidden = true; wrap.dataset.fechada = '1'; $('#axiaReabrir').hidden = !user; };
+  $('#axiaReabrir').onclick = () => abrirBolha();
+  $('#bolhaForm').onsubmit = async e => {
+    e.preventDefault();
+    const campo = $('#bolhaInput'), txt = campo.value.trim(); if (!txt) return;
+    campo.value = '';
+    bolhaMsgs.push({ role:'user', content: txt });
+    renderBolhaMsgs();
+    try { bolhaMsgs.push({ role:'assistant', content: await askAxia(bolhaMsgs.slice(-12), contextoAtual) }); }
+    catch (err) { bolhaMsgs.push({ role:'assistant', content: err.message }); }
+    bolhaMsgs = bolhaMsgs.slice(-40);
+    localStorage.setItem('axjlearn-bolha', JSON.stringify(bolhaMsgs));
+    renderBolhaMsgs();
+  };
+  let drag = null;
+  const comecar = e => {
+    const alvo = e.target.closest('#bolhaBotao, .bolha-cabeca');
+    if (!alvo || e.target.closest('button') && !e.target.closest('#bolhaBotao')) return;
+    const r = wrap.getBoundingClientRect();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moveu: false };
+    wrap.setPointerCapture && e.pointerId !== undefined && wrap.setPointerCapture(e.pointerId);
+  };
+  const mover = e => {
+    if (!drag) return;
+    if (Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) > 6) drag.moveu = true;
+    if (!drag.moveu) return;
+    const x = Math.min(Math.max(6, e.clientX - drag.dx), innerWidth - 76);
+    const y = Math.min(Math.max(6, e.clientY - drag.dy), innerHeight - 76);
+    wrap.style.left = x + 'px'; wrap.style.top = y + 'px'; wrap.style.right = 'auto'; wrap.style.bottom = 'auto';
+    wrap.classList.add('arrastando'); posicionarPainelBolha();
+  };
+  const soltar = () => {
+    if (!drag) return;
+    if (drag.moveu) {
+      wrap.dataset.arrastou = '1'; setTimeout(() => delete wrap.dataset.arrastou, 80);
+      const r = wrap.getBoundingClientRect();
+      localStorage.setItem('axjlearn-bolha-pos', JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) }));
+    }
+    wrap.classList.remove('arrastando'); drag = null;
+  };
+  wrap.addEventListener('pointerdown', comecar);
+  wrap.addEventListener('pointermove', mover);
+  wrap.addEventListener('pointerup', soltar);
+  wrap.addEventListener('pointercancel', soltar);
+  atualizarBolha();
+}
+
 /* ---------- telas ---------- */
 const acento = nome => { let h = 0; for (const ch of String(nome)) h = (h * 31 + ch.charCodeAt(0)) % 5; return 'acento-' + h; };
 function courseCard(c, i){
-  const done = state.progress['curso:'+c.id] === 'done';
+  const done = !!certificadoDe(c.id);
   const saved = state.saved.includes('curso:'+c.id);
   return `<article class="cartao curso ${acento(c.area)}${i === 0 ? ' cartao-destaque' : ''}">
   <div class="cartao-topo"><span class="area">${esc(c.area)}</span><span class="selo">GRÁTIS</span></div>
   <h3>${esc(c.title)}</h3><p>${esc(c.desc)}</p>
-  <div class="rodape"><span>${c.lessons} aulas</span><span class="ponto" aria-hidden="true"></span><span>${esc(c.level)}</span>${done ? '<span class="feito-tag">concluído ✓</span>' : ''}</div>
+  <div class="rodape"><span>${c.lessons} aulas</span><span class="ponto" aria-hidden="true"></span><span>${esc(c.level)}</span>${done ? '<span class="feito-tag">certificado ✓</span>' : ''}</div>
   <div class="acoes"><button class="btn" data-course="${c.id}">${done ? 'Revisar curso' : 'Começar grátis'}</button>
   <button class="btn secundario" data-save="curso:${c.id}" aria-pressed="${saved}">${saved ? 'Salvo ✓' : 'Salvar'}</button></div></article>`;
 }
@@ -114,7 +240,7 @@ const views = {
           <li>Sem pagamento</li><li>Sem cartão</li><li>No teu ritmo</li><li>Site + aplicativo</li>
         </ul>
       </div>
-      <div class="lp-palco" aria-hidden="true">
+      <div class="axia-presenca" aria-hidden="true"><span class="orbita orbita-1"></span><span class="orbita orbita-2"></span><svg viewBox="0 0 160 190"><defs><linearGradient id="axiaCristal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d488"/><stop offset=".45" stop-color="#e0449c"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs><path d="M80 8 L138 78 L80 182 L22 78 Z" fill="url(#axiaCristal)" opacity=".94"/><path d="M80 8 L104 78 L80 182 L56 78 Z" fill="#fff" opacity=".16"/><path d="M22 78 H138" stroke="#ffe9b8" stroke-width="3" opacity=".7"/><circle cx="63" cy="84" r="7" fill="#1d0b33"/><circle cx="97" cy="84" r="7" fill="#1d0b33"/><circle cx="65" cy="81" r="2.4" fill="#fff"/><circle cx="99" cy="81" r="2.4" fill="#fff"/><path d="M68 106 Q80 116 92 106" fill="none" stroke="#1d0b33" stroke-width="5" stroke-linecap="round"/></svg><span class="axia-presenca-nome">AXIA</span></div><div class="lp-palco" aria-hidden="true">
         <div class="orbita"></div>
         <div class="celular">
           <div class="celular-topo"><span></span><b>Editor de vídeo</b><span class="celular-tempo">00:12</span></div>
@@ -234,7 +360,7 @@ const views = {
     const nome = user ? user.name.split(' ')[0] : '';
     const feitos = doneCount();
     const proximoGuia = C.guides.find(g => state.progress['guia:'+g.id] !== 'done');
-    const proximoCurso = C.courses.find(c => state.progress['curso:'+c.id] !== 'done');
+    const proximoCurso = C.courses.find(c => !certificadoDe(c.id));
     const pct = Math.min(100, Math.round(feitos / Math.max(1, C.guides.length + C.courses.length) * 100));
     return `<section class="casa-hero">
       <div class="casa-hero-texto">
@@ -287,7 +413,7 @@ const views = {
         <div class="acoes"><button class="btn btn-grande" data-nav="axia">Conversar com a AXIA</button>
         <button class="btn secundario btn-grande" data-nav="conectar">Ligar meu celular</button></div>
       </div>
-      <div class="conversa-demo mini" aria-hidden="true">
+      <div class="axia-presenca" aria-hidden="true"><span class="orbita orbita-1"></span><span class="orbita orbita-2"></span><svg viewBox="0 0 160 190"><defs><linearGradient id="axiaCristal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d488"/><stop offset=".45" stop-color="#e0449c"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs><path d="M80 8 L138 78 L80 182 L22 78 Z" fill="url(#axiaCristal)" opacity=".94"/><path d="M80 8 L104 78 L80 182 L56 78 Z" fill="#fff" opacity=".16"/><path d="M22 78 H138" stroke="#ffe9b8" stroke-width="3" opacity=".7"/><circle cx="63" cy="84" r="7" fill="#1d0b33"/><circle cx="97" cy="84" r="7" fill="#1d0b33"/><circle cx="65" cy="81" r="2.4" fill="#fff"/><circle cx="99" cy="81" r="2.4" fill="#fff"/><path d="M68 106 Q80 116 92 106" fill="none" stroke="#1d0b33" stroke-width="5" stroke-linecap="round"/></svg><span class="axia-presenca-nome">AXIA</span></div><div class="conversa-demo mini" aria-hidden="true">
         <div class="msg eu">Não entendi essa parte…</div>
         <div class="msg axia">Sem problema. Vou explicar com um exemplo da tua vida — e a gente só avança quando fizer sentido pra ti. 💜</div>
       </div>
@@ -349,12 +475,14 @@ const views = {
     <div class="acoes"><button class="btn" type="submit">Guardar anotação</button></div></form>
     <div class="grade" style="margin-top:14px">${state.notes.map((n,i) => `<article class="cartao"><p>${esc(n)}</p><div class="acoes"><button class="btn secundario" data-delnota="${i}">Apagar</button></div></article>`).join('')}</div>
     <h2>Certificados</h2>
-    <p class="sub">Cada curso ou guia concluído entra no teu certificado do AXJLearn.</p>
-    <div class="certificado"><img src="/assets/logo-axjlearn.jpg" alt="">
+    <p class="sub">Certificado aqui não é enfeite: só sai depois da avaliação final + desafio, com domínio mínimo de 70 pontos. Guia concluído conta no progresso, mas não vira certificado sozinho.</p>
+    ${(state.certificates || []).length ? state.certificates.map(cert => `<div class="certificado"><img src="/assets/logo-axjlearn.jpg" alt="">
       <h3>Certificado AXJLearn Cursos Livres</h3>
-      <p>${user ? esc(user.name) : 'Aluno(a) AXJLearn'} concluiu <strong>${feitos.length}</strong> ${feitos.length === 1 ? 'item' : 'itens'} de aprendizagem.</p>
-      <p>${feitos.map(k => esc(titleOf(k))).join(' · ') || 'Conclui teu primeiro guia pra ele aparecer aqui.'}</p>
-      <small>AXJLearn Cursos Livres · Desenvolvido por AXJ Creative</small></div>
+      <p>${esc(user ? user.name : 'Aluno(a) AXJLearn')} demonstrou domínio em <strong>${esc(cert.title)}</strong> · ${cert.score}/100</p>
+      <small>Emitido em ${new Date(cert.issuedAt).toLocaleDateString('pt-BR')} · AXJLearn Cursos Livres · Desenvolvido por AXJ Creative</small></div>`).join('')
+    : '<div class="aviso cert-bloqueado">🔒 Nenhum certificado ainda. Escolhe um curso, estuda com a AXIA e faz a avaliação final quando estiver pronta. Sem demonstrar, sem certificado — mas com toda a ajuda pra chegar lá.</div>'}
+    <h3>Cursos aguardando demonstração</h3>
+    <div class="grade">${C.courses.filter(c => !certificadoDe(c.id)).slice(0,6).map(c => { const reg=(state.assessments||{})[c.id]; return `<article class="cartao cert-pendente"><span class="area">${esc(c.area)}</span><h3>${esc(c.title)}</h3><p>${reg ? 'Melhor domínio até agora: ' + reg.bestScore + '/100 · ' + reg.attempts + ' tentativa(s)' : 'Avaliação final ainda não feita'}</p><div class="acoes"><button class="btn secundario" data-course="${c.id}">Abrir curso</button></div></article>`; }).join('')}</div>
     ${footer()}`;
   },
   comunidade(){
@@ -402,7 +530,10 @@ function render(){
   document.body.classList.toggle('logado', !!user);
   document.body.classList.toggle('deslogado', !user);
   document.querySelectorAll('.menu button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view));
+  if (view !== 'axia' && contextoAtual.modo !== 'curso' && contextoAtual.modo !== 'avaliacao' && contextoAtual.modo !== 'guia') contextoAtual = { modo:'cotidiano', tela: view };
+  if (view === 'axia') contextoAtual = { modo:'cotidiano', tela:'axia' };
   bindView();
+  atualizarBolha();
   window.scrollTo({ top: 0 });
 }
 function go(v){
@@ -439,8 +570,7 @@ function bindView(){
     const txt = $('#msgAxia').value.trim(); if (!txt) return;
     chatMsgs.push({ role:'user', content: txt }); render();
     try {
-      const d = await api('/api/axia/chat', { method:'POST', body: JSON.stringify({ messages: chatMsgs }) });
-      chatMsgs.push({ role:'assistant', content: d.reply });
+      chatMsgs.push({ role:'assistant', content: await askAxia(chatMsgs, { modo:'cotidiano', tela:'axia' }) });
     } catch (err) {
       chatMsgs.push({ role:'assistant', content: err.message });
     }
@@ -519,19 +649,70 @@ function bindCards(){
 function openCourse(id){
   if (!user) { openAccount('register'); return; }
   const c = C.courses.find(x => x.id === id); if (!c) return;
-  const done = state.progress['curso:'+id] === 'done';
+  setContexto(contextoCurso(c));
+  const cert = certificadoDe(id);
+  const reg = (state.assessments || {})[id];
   modal(`<span class="area" style="color:var(--dourado2);font-weight:700">${esc(c.area)} · GRÁTIS</span>
   <h2>${esc(c.title)}</h2><p class="sub">${esc(c.desc)}</p>
   <p>${c.lessons} aulas · nível ${esc(c.level)} · aprende lendo, ouvindo, praticando ou conversando com a AXIA, e troca de jeito no meio da aula quando quiser.</p>
-  <div class="acoes"><button class="btn" id="fazerCurso">${done ? 'Curso concluído ✓' : 'Marcar como concluído'}</button>
-  <button class="btn secundario" id="cursoAxia">Pedir pra AXIA me ensinar</button>
+  <div class="aviso cert-regra">🏆 <strong>Certificado só com aprendizagem demonstrada.</strong> Nada de certificado só por abrir telas: no fim tem avaliação final + desafio, com domínio mínimo de 70 pontos. Se não passar, a AXIA mostra o que revisar e tu tenta de novo.</div>
+  ${cert ? `<div class="aviso">Certificado conquistado ✓ · domínio ${cert.score}/100 · ${new Date(cert.issuedAt).toLocaleDateString('pt-BR')}</div>`
+    : reg ? `<p class="sub">Avaliação: ${reg.attempts} tentativa(s) · melhor domínio ${reg.bestScore}/100. Continua, tu consegue 💜</p>` : ''}
+  <div class="acoes"><button class="btn" id="cursoAxia">Estudar com a AXIA na bolha</button>
+  <button class="btn secundario" id="cursoAvaliar">${cert ? 'Ver avaliação final' : 'Fazer avaliação final'}</button>
   <button class="btn secundario" onclick="closeModal()">Fechar</button></div>`);
-  $('#fazerCurso').onclick = async () => { state.progress['curso:'+id] = 'done'; await saveState(); closeModal(); render(); };
-  $('#cursoAxia').onclick = () => { closeModal(); chatMsgs.push({ role:'user', content:'Quero fazer o curso ' + c.title + '. Me ensina do começo, no meu ritmo.' }); go('axia'); };
+  $('#cursoAxia').onclick = () => abrirBolha(contextoCurso(c));
+  $('#cursoAvaliar').onclick = () => openAssessment(id);
+}
+async function openAssessment(id){
+  const c = C.courses.find(x => x.id === id); if (!c) return;
+  setContexto({ modo:'avaliacao', tela:'avaliacao', curso:c.title });
+  modal('<h2>Avaliação final</h2><p class="sub">Carregando teu desafio…</p>');
+  let a;
+  try { a = await api('/api/courses/' + id + '/assessment'); }
+  catch (err) { modal(`<h2>Avaliação final</h2><div class="aviso erro">${esc(err.message)}</div><div class="acoes"><button class="btn secundario" onclick="closeModal()">Fechar</button></div>`); return; }
+  modal(`<span class="area" style="color:var(--dourado2);font-weight:700">Avaliação final · ${esc(c.title)}</span>
+  <h2>Mostra o que tu aprendeu</h2>
+  <div class="aviso cert-regra">${esc(a.criterio)} A AXIA pode te dar dicas na bolha, mas não entrega resposta pronta aqui 💜</div>
+  <form id="formAvaliacao">
+    ${a.questions.map((q,i) => `<fieldset class="aval-q"><legend><strong>${i+1}. ${esc(q.prompt)}</strong></legend>
+      ${q.options.map((op,j) => `<label class="aval-op"><input type="radio" name="q${i}" value="${j}" required> <span>${esc(op)}</span></label>`).join('')}
+    </fieldset>`).join('')}
+    <label for="avalProjeto">Desafio/projeto final</label>
+    <p class="sub">${esc(a.challenge)}</p>
+    <textarea id="avalProjeto" rows="6" required minlength="80" placeholder="Escreve com tuas palavras, do teu jeito. É aqui que tu demonstra o que aprendeu."></textarea>
+    <div id="avalErro"></div>
+    <div class="acoes"><button class="btn" type="submit">Enviar avaliação</button>
+    <button class="btn secundario" type="button" id="avalBolha">Pedir dica pra AXIA</button>
+    <button class="btn secundario" type="button" onclick="closeModal()">Fechar</button></div>
+  </form>`);
+  $('#avalBolha').onclick = () => abrirBolha({ modo:'avaliacao', tela:'avaliacao', curso:c.title });
+  $('#formAvaliacao').onsubmit = async e => {
+    e.preventDefault();
+    const answers = a.questions.map((q,i) => { const el = document.querySelector(`input[name="q${i}"]:checked`); return el ? Number(el.value) : -1; });
+    try {
+      const r = await api('/api/courses/' + id + '/assessment', { method:'POST', body: JSON.stringify({ answers, project: $('#avalProjeto').value }) });
+      const s = await api('/api/state').catch(() => null);
+      if (s && s.state) state = { ...emptyState(), ...s.state };
+      localStorage.setItem('axjlearn-state', JSON.stringify(state));
+      modal(`<h2>${r.passed ? 'Tu demonstrou que aprendeu 🏆' : 'Quase lá 💜'}</h2>
+      <div class="aval-nota"><strong>${r.score}</strong><span>/100 · mínimo ${r.passScore} · tentativa ${r.attempts}</span></div>
+      <p class="sub">${esc(r.feedback)}</p>
+      ${r.passed ? `<div class="certificado"><img src="/assets/logo-axjlearn.jpg" alt=""><h3>Certificado AXJLearn</h3><p>${esc(user.name)} demonstrou domínio em <strong>${esc(c.title)}</strong> (${r.score}/100).</p><small>AXJLearn Cursos Livres · Desenvolvido por AXJ Creative</small></div>`
+        : `<p><strong>Pra revisar antes de tentar de novo:</strong><br>${r.revisar.map(x => '• ' + esc(x)).join('<br>')}</p>`}
+      <div class="acoes">${r.passed ? '<button class="btn" id="avalEspaco">Ver meu certificado</button>' : '<button class="btn" id="avalRevisar">Revisar com a AXIA</button><button class="btn secundario" id="avalDeNovo">Tentar de novo</button>'}
+      <button class="btn secundario" onclick="closeModal()">Fechar</button></div>`);
+      const esp = $('#avalEspaco'); if (esp) esp.onclick = () => { closeModal(); go('espaco'); };
+      const rev = $('#avalRevisar'); if (rev) rev.onclick = () => abrirBolha(contextoCurso(c, 'revisão depois da avaliação: ' + r.revisar.join(', ')));
+      const dn = $('#avalDeNovo'); if (dn) dn.onclick = () => openAssessment(id);
+      render();
+    } catch (err) { $('#avalErro').innerHTML = `<div class="aviso erro">${esc(err.message)}</div>`; }
+  };
 }
 function openGuide(id){
   if (!user) { openAccount('register'); return; }
   const g = C.guides.find(x => x.id === id); if (!g) return;
+  setContexto({ modo:'guia', tela:'guia', guia:g.title });
   modal(`<span style="color:var(--dourado2);font-weight:700">${esc(g.area)}</span>
   <h2>${esc(g.title)}</h2>
   <p><strong>Separa antes:</strong> ${g.prepare.map(esc).join(' · ')}</p>
@@ -539,10 +720,12 @@ function openGuide(id){
   <div class="aviso">💛 ${esc(g.care)}</div>
   <p><strong>Erros comuns:</strong><br>${g.mistakes.map(m => '• ' + esc(m)).join('<br>')}</p>
   <div class="acoes"><button class="btn" id="guiaFeito">Já fiz ✓</button>
+  <button class="btn secundario" id="guiaBolha">Dúvida? Chama a AXIA</button>
   <button class="btn secundario" id="guiaOuvir">Ouvir passo a passo</button>
   <button class="btn secundario" onclick="closeModal()">Fechar</button></div>`);
   document.querySelectorAll('[data-passo]').forEach(ch => ch.onchange = () => ch.closest('li').classList.toggle('feito', ch.checked));
   $('#guiaFeito').onclick = async () => { state.progress['guia:'+id] = 'done'; await saveState(); closeModal(); render(); };
+  $('#guiaBolha').onclick = () => abrirBolha({ modo:'guia', tela:'guia', guia:g.title });
   $('#guiaOuvir').onclick = () => { if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(g.title + '. ' + g.steps.join(' '))); };
 }
 
@@ -631,7 +814,7 @@ function openAccount(modoInicial){
     <div class="acoes login-acoes"><button class="btn" id="sair">Sair da conta</button>
     <button class="btn secundario" onclick="closeModal()">Fechar</button></div>
     <p class="sub login-privacidade"><a href="/privacidade">Política de Privacidade</a></p>`, 'login');
-    $('#sair').onclick = async () => { await api('/api/auth/logout', { method:'POST', body:'{}' }).catch(()=>{}); user = null; view = 'apresentacao'; updateContaBtn(); closeModal(); render(); toast('Tu saiu. Até já 💜'); };
+    $('#sair').onclick = async () => { await api('/api/auth/logout', { method:'POST', body:'{}' }).catch(()=>{}); user = null; view = 'apresentacao'; contextoAtual = { modo:'cotidiano', tela:'apresentacao' }; updateContaBtn(); closeModal(); render(); toast('Tu saiu. Até já 💜'); };
     return;
   }
   modal(`<button class="login-fechar" type="button" onclick="closeModal()" aria-label="Fechar login">×</button>
@@ -678,6 +861,7 @@ window.addEventListener('scroll', () => { const t = $('#topo'); if (t) t.classLi
 document.querySelectorAll('.menu button').forEach(b => b.onclick = () => go(b.dataset.nav));
 document.querySelector('.marca').onclick = e => { e.preventDefault(); go('inicio'); };
 
+initBolha();
 (async () => {
   try {
     const me = await api('/api/me');

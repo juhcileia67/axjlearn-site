@@ -133,3 +133,10 @@ test/smoke.js        teste local
 ```
 
 Desenvolvido por AXJ Creative.
+
+
+## Bolha da AXIA, regra de ensino e certificado
+
+- Logada, a pessoa vê a bolha flutuante da AXIA no site: arrastável, minimizável, expansível e fechável, com conversa sem sair do curso/guia.
+- Em curso, aula, exercício ou avaliação, a AXIA não dá resposta na lata: guia com perguntas, dicas progressivas e pede a tentativa. Em conversa do dia a dia, fora de curso, responde direto.
+- Certificado só com aprendizagem demonstrada: avaliação final (perguntas, 70 pontos) + desafio/projeto (30 pontos), domínio mínimo de 70. Abaixo disso, mostra o que revisar e permite tentar de novo. O registro fica no servidor; o cliente não forja aprovação.

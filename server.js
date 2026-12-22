@@ -91,7 +91,22 @@ function deviceUser(req) {
   return db.users.find(u => u.id === d.userId) || null;
 }
 const publicUser = u => ({ id: u.id, name: u.name, email: u.email, createdAt: u.createdAt });
-const emptyState = () => ({ profile: {}, progress: {}, saved: [], notes: [], projects: [], achievements: [], communityPosts: [], updatedAt: null });
+const emptyState = () => ({ profile: {}, progress: {}, saved: [], notes: [], projects: [], achievements: [], communityPosts: [], assessments: {}, certificates: [], updatedAt: null });
+
+/* Avaliações e certificados são registros do servidor: o cliente não pode
+   forjar aprovação mandando estado pronto. Curso só fica "done" com
+   certificado emitido aqui, depois de aprendizagem demonstrada. */
+function mergeClientState(user, incoming) {
+  const atual = { ...emptyState(), ...(user.state || {}) };
+  const merged = { ...emptyState(), ...incoming, assessments: atual.assessments || {}, certificates: atual.certificates || [], updatedAt: Date.now() };
+  merged.progress = { ...(incoming.progress || {}) };
+  for (const key of Object.keys(merged.progress)) {
+    if (key.startsWith('curso:') && merged.progress[key] === 'done' && !merged.certificates.some(c => c.courseId === key.slice(6))) delete merged.progress[key];
+  }
+  for (const cert of merged.certificates) merged.progress['curso:' + cert.courseId] = 'done';
+  user.state = merged;
+  return merged;
+}
 
 function startSession(user) {
   const t = token();
@@ -145,9 +160,84 @@ async function verifyGoogleIdToken(credential) {
   return { sub: String(payload.sub), email, name: clean(payload.name, 80) };
 }
 
+/* ---------- avaliação final e certificado ----------
+   Certificado não vem de abrir tela nem de marcar concluído: exige
+   avaliação final (perguntas, 70 pontos) + desafio/projeto (30 pontos),
+   com domínio mínimo de 70. As respostas certas ficam só no servidor. */
+const Q = (topic, prompt, options, answer) => ({ topic, prompt, options, answer });
+const ASSESSMENTS = {
+  'programacao-zero': { title:'Programação do Zero', challenge:'Descreve um programinha teu: o que ele recebe, que decisão ele toma e o que ele mostra no final. Conta também como tu testaria se deu certo.', criteria:[['recebe','entrada','usuário digita','digita'],['se ','decisão','condição','escolhe'],['mostra','resultado','saída','testa','teste']],
+    questions:[Q('variáveis','Pra que serve uma variável?',['Guardar um valor pra usar depois','Apagar o programa','Deixar o computador mais rápido'],0),Q('condições','Num programa, “se a nota for maior que 7” é exemplo de quê?',['Repetição','Condição/decisão','Comentário'],1),Q('repetição','Quando a gente usa um laço (loop)?',['Pra repetir uma ação várias vezes','Pra desligar a tela','Pra trocar a senha'],0),Q('erros','O programa deu erro. Qual é o melhor primeiro passo?',['Apagar tudo e desistir','Ler a mensagem de erro e testar uma parte de cada vez','Trocar de computador'],1)] },
+  'edicao-video': { title:'Edição de Vídeo no Celular', challenge:'Planeja um vídeo curto teu: qual é o gancho dos primeiros segundos, que cortes tu faria e como cuidaria do áudio e da legenda.', criteria:[['gancho','primeiros segundos','começo'],['corte','cortar','tirar'],['áudio','som','legenda','música']],
+    questions:[Q('gancho','Pra que serve o gancho no começo do vídeo?',['Prender a atenção nos primeiros segundos','Esconder o assunto','Deixar o vídeo maior'],0),Q('cortes','Cortar silêncios e partes repetidas serve pra quê?',['Piorar o ritmo','Manter o ritmo e não cansar quem assiste','Apagar o áudio'],1),Q('áudio','O áudio ficou baixo e com eco. O que ajuda mais?',['Gravar perto do microfone, em lugar silencioso','Aumentar o brilho','Exportar duas vezes'],0),Q('exportação','Antes de exportar, o que vale conferir?',['Só a capa','Legenda, áudio e se nada ficou cortado errado','A bateria do celular'],1)] },
+  'enem-matematica': { title:'Matemática do ENEM', challenge:'Explica com tuas palavras como tu resolveria uma questão de porcentagem de desconto: que conta tu monta primeiro e como confere se o resultado faz sentido.', criteria:[['porcentagem','%','desconto'],['conta','multiplic','divid','regra de três'],['confere','conferir','sentido','estimativa']],
+    questions:[Q('porcentagem','Quanto é 20% de 150?',['20','30','45'],1),Q('equação','Se x + 7 = 15, quanto vale x?',['7','8','22'],1),Q('proporção','3 cadernos custam R$ 18. Quanto custam 5, no mesmo preço?',['R$ 25','R$ 30','R$ 36'],1),Q('gráficos','Num gráfico, o que a gente olha primeiro?',['A cor das barras','Título, eixos e o que cada número representa','Só o maior valor'],1)] },
+  'concursos-portugues': { title:'Português para Concursos', challenge:'Escreve um parágrafo curto defendendo uma ideia tua, com frase principal clara e pelo menos um conector (porque, porém, portanto...). Depois conta o que tu revisou.', criteria:[['porque','porém','portanto','mas ','entretanto'],['ideia','argumento','defendo','acho'],['revisei','revisão','reli','corrigi']],
+    questions:[Q('interpretação','Na interpretação de texto, a resposta certa costuma estar onde?',['Na opinião do aluno','No que o texto realmente diz','Na frase mais longa'],1),Q('sujeito','Em “A aluna estudou ontem”, o sujeito é:',['ontem','estudou','A aluna'],2),Q('conectores','“Estudou muito, ___ passou” pede um conector de conclusão:',['portanto','mas','embora'],0),Q('acentuação','Qual palavra está acentuada certo?',['voce','você','vocé'],1)] },
+  'ingles-dia': { title:'Inglês para o Dia a Dia', challenge:'Escreve 3 frases em inglês sobre teu dia (o que tu faz, o que tu gosta e um plano), e traduz cada uma do lado.', criteria:[['i ','my ','the '],['like','love','want','go','work','study'],['tradução','significa','quer dizer','amanhã','tomorrow']],
+    questions:[Q('cumprimentos','Como se diz “bom dia” em inglês?',['Good night','Good morning','Goodbye'],1),Q('presente','“She ___ to work every day” se completa com:',['go','goes','going'],1),Q('perguntas','Qual pergunta pede o preço de algo?',['How much is it?','Where is it?','Who is it?'],0),Q('passado','O passado de “go” é:',['goed','went','gone to'],1)] },
+  'sobrancelhas': { title:'Design de Sobrancelhas', challenge:'Descreve teu atendimento completo: como tu faz a marcação, que cuidados de higiene tu toma e o que tu pergunta antes de começar.', criteria:[['marcação','medida','simetria','mapeamento'],['higiene','luva','descartável','limp'],['pergunto','alergia','antes','converso']],
+    questions:[Q('marcação','Pra que serve a marcação antes de tirar os fios?',['Deixar as duas sobrancelhas equilibradas','Gastar tempo','Escurecer a pele'],0),Q('higiene','Material descartável deve ser:',['Reaproveitado na próxima cliente','Trocado a cada cliente','Lavado e guardado'],1),Q('simetria','Sobrancelhas naturais são:',['Idênticas como carimbo','Parecidas, mas nunca 100% iguais','Sempre uma maior que a outra'],1),Q('cuidados','Antes do procedimento, é importante perguntar sobre:',['Alergias e pele sensível','A cor favorita','O signo'],0)] },
+  'dinheiro-controle': { title:'Dinheiro sob Controle', challenge:'Monta teu plano do mês: quanto entra, quais contas fixas tu paga primeiro e quanto tu guarda, nem que seja pouco.', criteria:[['entra','salário','renda','recebo'],['conta','aluguel','fixa','boleto'],['guardo','reserva','poupança','separo']],
+    questions:[Q('orçamento','O primeiro passo pra controlar o dinheiro é:',['Comprar no cartão','Saber quanto entra e quanto sai','Esconder as contas'],1),Q('Pix','Antes de confirmar um Pix, tu confere:',['Só o valor','Nome de quem recebe e o valor','A hora'],1),Q('boleto','Boleto de empresa desconhecida chegou. Tu faz o quê?',['Paga logo','Confere se é de verdade antes de pagar','Manda pra um amigo pagar'],1),Q('reserva','Reserva de emergência serve pra:',['Comprar roupa nova','Imprevistos sem entrar em dívida','Pagar festa'],1)] },
+  'redes-sociais': { title:'Redes Sociais que Vendem', challenge:'Planeja 3 posts pra vender algo teu: pra quem é, qual o gancho de cada um e que chamada pra ação tu usa.', criteria:[['público','cliente','pra quem','mulheres','mães'],['gancho','começo','primeira frase'],['chama','whatsapp','direct','link','comenta','salva']],
+    questions:[Q('público','Antes de postar pra vender, tu precisa saber:',['Quem é teu cliente e o que ele quer','A cor do ano','Quantos seguidores o concorrente tem'],0),Q('gancho','Um bom começo de post:',['Demora pra dizer o assunto','Prende a atenção e mostra o benefício','Repete o nome da loja 5 vezes'],1),Q('constância','O que mais ajuda a vender no perfil?',['Postar uma vez por ano','Constância com conteúdo útil e prova do trabalho','Comprar seguidores'],1),Q('métricas','Salvamentos e compartilhamentos indicam:',['Que o conteúdo foi útil de verdade','Que deu erro','Nada'],0)] },
+  'culinaria-basica': { title:'Cozinha Básica sem Medo', challenge:'Conta como tu faz um arroz soltinho ou outra receita básica: quantidades, ordem dos passos e um cuidado pra não errar.', criteria:[['xícara','colher','quantidade','medida'],['primeiro','depois','passo','ordem'],['cuidado','não ','evita','segredo']],
+    questions:[Q('arroz','Pra 1 xícara de arroz, a medida comum de água é:',['Meia xícara','2 xícaras','5 xícaras'],1),Q('segurança','Comida pronta ficou horas fora da geladeira. O certo é:',['Comer assim mesmo','Não arriscar: guardar logo ou descartar','Congelar pra “matar” o problema'],1),Q('tempero','O sal se ajusta melhor:',['Só no prato pronto','Provando durante o preparo','Nunca provando'],1),Q('armazenamento','Sobrou comida. Tu guarda:',['Na panela aberta na pia','Em pote fechado na geladeira, com data','No forno desligado'],1)] },
+  'celular-sem-medo': { title:'Celular sem Medo', challenge:'Conta como tu protege teu celular: senha, o que tu faz se chegar mensagem pedindo código e como tu guarda tuas fotos.', criteria:[['senha','biometria','desbloqueio'],['código','golpe','não passo','desconfio'],['foto','backup','nuvem','guarda']],
+    questions:[Q('senhas','Senha boa é:',['Data de nascimento','Frase só tua, diferente em cada conta importante','123456'],1),Q('golpes','Chegou mensagem pedindo o código que veio por SMS. Tu:',['Passa logo','Nunca passa: código é só teu','Passa se a pessoa for educada'],1),Q('backup','Backup das fotos serve pra:',['Ocupar espaço','Não perder as fotos se o celular quebrar ou sumir','Deixar o celular lento'],1),Q('permissões','Um aplicativo de lanterna pede acesso aos teus contatos. Tu:',['Aceita tudo','Estranha e nega o que não precisa','Desinstala o celular'],1)] },
+  'escrita': { title:'Escrever Bem', challenge:'Escreve um texto curto (5 a 8 linhas) sobre um assunto que tu domina, com começo, meio e fim. Depois conta o que tu mudou na revisão.', criteria:[['primeiro','começo','introdução','era uma vez','hoje'],['porque','mas ','então','depois'],['revisei','revisão','mudei','cortei','reli']],
+    questions:[Q('clareza','Texto claro é aquele que:',['Usa palavras difíceis','Diz a ideia principal sem rodeio','Tem frases enormes'],1),Q('parágrafo','Cada parágrafo deve tratar de:',['Tudo ao mesmo tempo','Uma ideia principal','Só do título'],1),Q('coesão','Conectores como “porém” e “portanto” servem pra:',['Enfeitar','Ligar as ideias e mostrar a relação entre elas','Aumentar o texto'],1),Q('revisão','Revisar um texto é:',['Só olhar a ortografia','Reler, cortar o que sobra e conferir se faz sentido','Trocar a fonte'],1)] },
+  'primeiros-socorros': { title:'Primeiros Cuidados em Casa', challenge:'Descreve o que tu faria numa emergência em casa: quem tu chama, o que tu faz primeiro e o que tu NÃO faz.', criteria:[['192','samu','bombeiro','emergência','chamo'],['primeiro','calma','segurança','afasto'],['não ','nunca','evito']],
+    questions:[Q('emergência','Emergência médica grave no Brasil, tu liga:',['192 (SAMU)','100','Qualquer número'],0),Q('sangramento','Corte sangrando bastante: primeiro passo é:',['Passar café no corte','Pressionar com pano limpo e procurar ajuda','Esperar parar sozinho'],1),Q('queimadura','Queimadura leve se cuida primeiro com:',['Pasta de dente','Água corrente fresca por alguns minutos','Gelo direto por muito tempo'],1),Q('engasgo','Pessoa engasgou e não consegue falar nem tossir. Tu:',['Dá água','Pede ajuda e aplica manobra de desengasgo se souber','Espera passar'],1)] },
+};
+const semAcento = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function publicAssessment(courseId) {
+  const a = ASSESSMENTS[courseId];
+  if (!a) return null;
+  return { courseId, title: a.title, passScore: 70,
+    criterio: 'Domínio mínimo de 70 pontos: perguntas valem 70 e o desafio/projeto vale 30. Abaixo disso, a AXIA mostra o que revisar e tu pode tentar de novo.',
+    challenge: a.challenge,
+    questions: a.questions.map((q, i) => ({ id: i, topic: q.topic, prompt: q.prompt, options: q.options })) };
+}
+function gradeAssessment(user, courseId, answers, project) {
+  const a = ASSESSMENTS[courseId];
+  if (!a) return null;
+  const state = { ...emptyState(), ...(user.state || {}) };
+  const certas = a.questions.filter((q, i) => Number(answers && answers[i]) === q.answer).length;
+  const pontosPerguntas = Math.round(certas / a.questions.length * 70);
+  const texto = semAcento(clean(project, 4000));
+  const criteriosOk = a.criteria.map(grupo => grupo.some(palavra => texto.includes(semAcento(palavra))));
+  const pontosProjeto = criteriosOk.filter(Boolean).length * 10;
+  const score = pontosPerguntas + pontosProjeto;
+  const passed = score >= 70;
+  const revisar = a.questions.filter((q, i) => Number(answers && answers[i]) !== q.answer).map(q => q.topic);
+  if (!criteriosOk.every(Boolean)) revisar.push('completar o desafio com todos os pontos pedidos');
+  const anterior = state.assessments[courseId] || { attempts: 0, bestScore: 0 };
+  state.assessments[courseId] = { attempts: anterior.attempts + 1, bestScore: Math.max(anterior.bestScore || 0, score), lastScore: score, passed: passed || anterior.passed === true, lastAt: Date.now() };
+  let certificate = state.certificates.find(c => c.courseId === courseId) || null;
+  if (passed && !certificate) {
+    certificate = { id: crypto.randomUUID(), courseId, title: a.title, score, issuedAt: Date.now() };
+    state.certificates.push(certificate);
+  }
+  if (certificate) state.progress['curso:' + courseId] = 'done';
+  state.updatedAt = Date.now();
+  user.state = state;
+  saveDb();
+  return { score, passed, passScore: 70, revisar: [...new Set(revisar)], certificate, attempts: state.assessments[courseId].attempts,
+    feedback: passed
+      ? 'Tu demonstrou que aprendeu. Certificado liberado, merecido 💜'
+      : 'Ainda não foi dessa vez, e tá tudo bem. Revisa os pontos abaixo com a AXIA e tenta de novo quando quiser.' };
+}
+
 /* ---------- AXIA (provedor por variável de ambiente) ---------- */
 function axiaConfigured() { return Boolean(process.env.AXIA_API_KEY && process.env.AXIA_MODEL); }
-async function axiaChat(messages) {
+function axiaContexto(raw) {
+  const c = raw && typeof raw === 'object' ? raw : {};
+  const modo = ['curso','avaliacao','guia'].includes(c.modo) ? c.modo : 'cotidiano';
+  return { modo, tela: clean(c.tela, 80), curso: clean(c.curso, 120), aula: clean(c.aula, 160), guia: clean(c.guia, 120) };
+}
+async function axiaChat(messages, contexto) {
   const base = (process.env.AXIA_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
   const r = await fetch(base + '/chat/completions', {
     method: 'POST',
@@ -155,7 +245,10 @@ async function axiaChat(messages) {
     body: JSON.stringify({
       model: process.env.AXIA_MODEL,
       messages: [
-        { role: 'system', content: 'Você é a AXIA, professora particular do AXJLearn Cursos Livres. Ensine em português simples, sem vergonha e sem tratar a pessoa como criança. Adapte ao ritmo e ao modo de aprender (ler, ouvir, praticar, conversar). Nunca sugira pagamento, assinatura ou compra: tudo no AXJLearn é gratuito. Em temas de banco, documentos, saúde e segurança, avise para conferir a regra atual na fonte oficial.' },
+        { role: 'system', content: 'Você é a AXIA, professora particular do AXJLearn Cursos Livres. Ensine em português simples, sem vergonha e sem tratar a pessoa como criança. Adapte ao ritmo e ao modo de aprender (ler, ouvir, praticar, conversar). Nunca sugira pagamento, assinatura ou compra: tudo no AXJLearn é gratuito. Em temas de banco, documentos, saúde e segurança, avise para conferir a regra atual na fonte oficial. REGRA DE OURO: em contexto de curso, aula, exercício ou avaliação, você NUNCA entrega a resposta pronta da atividade. Em vez disso, guia com uma pergunta de cada vez, dica progressiva, explicação do conceito com exemplo diferente do exercício e pede a tentativa da pessoa; só confirma depois que ela tentar. Se a pessoa insistir pela resposta, acolhe e oferece uma dica maior ou um exemplo parecido resolvido, nunca a resposta da atividade dela. Já em conversa sobre coisas do dia a dia, fora de curso, você fala tranquilo e direto, respondendo normalmente.' },
+        { role: 'system', content: contexto.modo === 'cotidiano'
+          ? 'Contexto atual: conversa cotidiana, fora de curso. Responda direto e tranquilo.'
+          : 'Contexto atual: ' + contexto.modo + (contexto.curso ? ' do curso “' + contexto.curso + '”' : '') + (contexto.aula ? ', aula/parte: ' + contexto.aula : '') + (contexto.guia ? ', guia: ' + contexto.guia : '') + (contexto.tela ? ', tela: ' + contexto.tela : '') + '. Vale a regra de não dar resposta na lata: guie com perguntas e dicas.' },
         ...messages.slice(-12)
       ]
     })
@@ -247,7 +340,7 @@ async function api(req, res, url) {
     const u = currentUser(req); if (!u) return sendJson(res, 401, { erro: 'Entra na tua conta primeiro.' });
     const b = await readBody(req);
     if (!b.state || typeof b.state !== 'object') return sendJson(res, 400, { erro: 'Estado inválido.' });
-    u.state = { ...emptyState(), ...b.state, updatedAt: Date.now() };
+    mergeClientState(u, b.state);
     saveDb();
     return sendJson(res, 200, { ok: true, updatedAt: u.state.updatedAt });
   }
@@ -289,9 +382,27 @@ async function api(req, res, url) {
     if (!u) return sendJson(res, 401, { erro: 'Aparelho não conectado. Pareia pelo código do site.' });
     const b = await readBody(req);
     if (!b.state || typeof b.state !== 'object') return sendJson(res, 400, { erro: 'Estado inválido.' });
-    u.state = { ...emptyState(), ...b.state, updatedAt: Date.now() };
+    mergeClientState(u, b.state);
     saveDb();
     return sendJson(res, 200, { ok: true, updatedAt: u.state.updatedAt });
+  }
+
+  /* avaliação final / certificado (só com aprendizagem demonstrada) */
+  const avalMatch = route.match(/^\/api\/courses\/([a-z0-9-]+)\/assessment$/);
+  if (avalMatch && req.method === 'GET') {
+    const u = currentUser(req); if (!u) return sendJson(res, 401, { erro: 'Entra na tua conta primeiro.' });
+    const pub = publicAssessment(avalMatch[1]);
+    if (!pub) return sendJson(res, 404, { erro: 'Curso não encontrado.' });
+    const st = { ...emptyState(), ...(u.state || {}) };
+    return sendJson(res, 200, { ...pub, registro: st.assessments[avalMatch[1]] || null, certificate: st.certificates.find(c => c.courseId === avalMatch[1]) || null });
+  }
+  if (avalMatch && req.method === 'POST') {
+    const u = currentUser(req); if (!u) return sendJson(res, 401, { erro: 'Entra na tua conta primeiro.' });
+    if (rateLimited('aval:' + u.id, 20, 15 * 60e3)) return sendJson(res, 429, { erro: 'Muitas tentativas seguidas. Respira, revisa e tenta de novo daqui a pouco.' });
+    const b = await readBody(req);
+    const resultado = gradeAssessment(u, avalMatch[1], Array.isArray(b.answers) ? b.answers : [], b.project);
+    if (!resultado) return sendJson(res, 404, { erro: 'Curso não encontrado.' });
+    return sendJson(res, 200, resultado);
   }
 
   /* AXIA */
@@ -301,7 +412,7 @@ async function api(req, res, url) {
     const b = await readBody(req);
     const messages = Array.isArray(b.messages) ? b.messages.filter(m => m && ['user', 'assistant'].includes(m.role)).map(m => ({ role: m.role, content: clean(m.content, 4000) })) : [];
     if (!messages.length) return sendJson(res, 400, { erro: 'Manda uma mensagem pra AXIA.' });
-    try { return sendJson(res, 200, { reply: await axiaChat(messages) }); }
+    try { return sendJson(res, 200, { reply: await axiaChat(messages, axiaContexto(b.contexto)) }); }
     catch (e) { console.error('[AXIA]', e.message); return sendJson(res, 502, { erro: 'A AXIA não conseguiu responder agora. Tenta de novo em instantes.' }); }
   }
 

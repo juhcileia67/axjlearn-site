@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#160722">
 <link rel="icon" href="/assets/logo-axjlearn.jpg">
 <style>[hidden]{display:none!important}.modal-fundo[hidden],.toast[hidden]{display:none!important;pointer-events:none!important}</style>
-<link rel="stylesheet" href="/styles.css?v=20261222-4">
+<link rel="stylesheet" href="/styles.css?v=20261222-5">
 </head>
 <body>
 <a class="pular" href="#app">Pular para o conteúdo</a>
@@ -44,9 +44,29 @@
 <div class="modal-fundo" id="modalFundo" hidden>
   <div class="modal" role="dialog" aria-modal="true" id="modalCaixa"></div>
 </div>
+<div class="axia-bolha-wrap" id="axiaBolha" hidden>
+  <section class="bolha-painel" id="bolhaPainel" aria-label="Conversa com a AXIA" hidden>
+    <header class="bolha-cabeca">
+      <span class="bolha-avatar"><img src="/assets/logo-axjlearn.jpg" alt=""></span>
+      <span class="bolha-titulo"><strong>AXIA</strong><small id="bolhaContexto">Conversa livre</small></span>
+      <button type="button" id="bolhaMinimizar" aria-label="Minimizar conversa">—</button>
+      <button type="button" id="bolhaFechar" aria-label="Fechar bolha">×</button>
+    </header>
+    <div class="bolha-msgs" id="bolhaMsgs" aria-live="polite"></div>
+    <form class="bolha-form" id="bolhaForm">
+      <label class="sr" for="bolhaInput">Pergunta pra AXIA</label>
+      <textarea id="bolhaInput" rows="2" placeholder="Pergunta do teu jeito…"></textarea>
+      <button class="btn" type="submit">Enviar</button>
+    </form>
+  </section>
+  <button class="bolha-botao" id="bolhaBotao" type="button" aria-label="Abrir conversa com a AXIA">
+    <img src="/assets/logo-axjlearn.jpg" alt=""><span>AXIA</span>
+  </button>
+</div>
+<button class="axia-reabrir" id="axiaReabrir" type="button" hidden>✦ AXIA</button>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="/catalog.js?v=20261222-4"></script>
-<script src="/app.js?v=20261222-4"></script>
+<script src="/catalog.js?v=20261222-5"></script>
+<script src="/app.js?v=20261222-5"></script>
 </body>
 </html>
