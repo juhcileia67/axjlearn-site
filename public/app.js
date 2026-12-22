@@ -5,7 +5,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 let user = null, axiaLigada = false, view = 'inicio';
 const fromApp = new URLSearchParams(location.search).get('from') === 'app';
 if (fromApp) view = 'conectar';
-let googleClientId = null, googleConfigChecked = false, googleScriptPromise = null;
+let googleClientId = null, googleConfigChecked = false, googleScriptPromise = null, googleInitialized = false;
 let state = loadLocal();
 let chatMsgs = [];
 
@@ -24,9 +24,29 @@ async function api(path, opts){
 const doneCount = () => Object.values(state.progress).filter(v => v === 'done').length;
 const xp = () => doneCount() * 50 + state.saved.length * 5;
 
-function modal(html){ $('#modalCaixa').innerHTML = html; $('#modalFundo').hidden = false; }
-function closeModal(){ $('#modalFundo').hidden = true; $('#modalCaixa').innerHTML = ''; }
+function modal(html){
+  if (!String(html || '').trim()) { closeModal(); return; }
+  $('#modalCaixa').innerHTML = html;
+  $('#modalFundo').hidden = false;
+  document.body.classList.add('modal-aberto');
+}
+function closeModal(){
+  $('#modalFundo').hidden = true;
+  $('#modalCaixa').innerHTML = '';
+  document.body.classList.remove('modal-aberto');
+}
+let toastTimer = null;
+function toast(msg){
+  const el = $('#toast');
+  const texto = String(msg || '').trim();
+  if (!el || !texto) { if (el) { el.hidden = true; el.textContent = ''; } return; }
+  el.textContent = texto;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; el.textContent = ''; }, 3600);
+}
 $('#modalFundo').addEventListener('click', e => { if (e.target.id === 'modalFundo') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modalFundo').hidden) closeModal(); });
 
 /* ---------- telas ---------- */
 function courseCard(c){
@@ -45,6 +65,35 @@ function guideCard(g){
 }
 
 const views = {
+  apresentacao(){
+    return `<section class="hero apresentacao-hero"><div>
+      <span class="selo">Cursos livres · tudo gratuito · sem pagamento</span>
+      <h1>Aprende qualquer coisa, do teu jeito.</h1>
+      <p>O <strong>AXJLearn</strong> é a tua escola livre fora da instituição: a <strong>AXIA</strong>, tua professora particular, entende teu ritmo e monta o curso pra ti — lendo, ouvindo, assistindo, praticando ou conversando. Travou? Ela explica de outro jeito, sem vergonha nenhuma.</p>
+      <div class="acoes apresentacao-acoes">
+        <button class="btn btn-grande" data-conta="register">Criar conta grátis</button>
+        <div id="googleArea" class="google-area"><p class="sub">Carregando Entrar com Google…</p></div>
+        <button class="btn secundario btn-grande" data-conta="login">Já tenho conta</button>
+      </div>
+      <p class="sub apresentacao-nota">Conta gratuita pra guardar teu progresso, anotações e conquistas. Nada de curso pago, assinatura ou cobrança.</p>
+      </div>
+      <div class="logo-grande"><img src="/assets/logo-axjlearn.jpg" alt="Símbolo dourado e roxo do AXJLearn"></div></section>
+
+      <section class="apresentacao-grade">
+        <article class="cartao apresentacao-cartao"><span class="area">✦ AXIA, tua professora</span><h3>Um curso feito pra ti</h3><p>Conta o que tu quer aprender e a AXIA cria do zero ao avançado, no teu ritmo. Tu pode trocar de jeito no meio da aula: ler, ouvir, assistir, praticar ou conversar.</p></article>
+        <article class="cartao apresentacao-cartao"><span class="area">◎ Cursos livres</span><h3>Qualquer assunto, grátis</h3><p>Programação, ENEM, concursos, idiomas, beleza, edição de vídeo e muito mais. Todos os cursos gratuitos, sem pagamento escondido.</p></article>
+        <article class="cartao apresentacao-cartao"><span class="area">♥ Mãe, como faz?</span><h3>Coisas da vida real</h3><p>Cozinhar arroz, lavar roupa íntima, fazer identidade, ir ao banco… o que ninguém te ensinou, passo a passo e sem julgamento.</p></article>
+        <article class="cartao apresentacao-cartao"><span class="area">◐ Bolha no Android</span><h3>A AXIA contigo em outros aplicativos</h3><p>No aplicativo Android, a bolha da AXIA flutua sobre outros aplicativos e te acompanha na prática, por exemplo editando no CapCut, esperando cada passo teu.</p></article>
+        <article class="cartao apresentacao-cartao"><span class="area">▣ Site + aplicativo</span><h3>Um não substitui o outro</h3><p>Estuda no site pelo celular ou computador e continua no aplicativo. Progresso, anotações, projetos e conquistas ligados na mesma conta.</p></article>
+        <article class="cartao apresentacao-cartao"><span class="area">★ Teu espaço</span><h3>Tua evolução guardada</h3><p>Objetivos, mapa de conhecimento, histórico, certificados e grupos de estudo pra aprender junto, sem pressa e sem vergonha de perguntar.</p></article>
+      </section>
+
+      <section class="destaque-mae apresentacao-final"><h2>Começa em menos de um minuto</h2>
+      <p class="sub">1. Cria tua conta grátis ou entra com Google. &nbsp; 2. Conta pra AXIA o que tu quer aprender. &nbsp; 3. Aprende do teu jeito, no site e no celular.</p>
+      <div class="acoes"><button class="btn btn-grande" data-conta="register">Criar conta grátis</button>
+      <button class="btn secundario btn-grande" data-conta="login">Já tenho conta</button></div></section>
+      ${footer()}`;
+  },
   inicio(){
     return `<section class="hero"><div>
       <span class="selo">Tudo gratuito · sem pagamento</span>
@@ -147,12 +196,20 @@ function titleOf(key){
 function footer(){ return `<p class="rodape-site">AXJLearn Cursos Livres · tudo gratuito, sem pagamento<br>Desenvolvido por AXJ Creative · <a href="/privacidade">Política de Privacidade</a></p>`; }
 
 function render(){
+  if (!user) view = 'apresentacao';
+  else if (view === 'apresentacao') view = 'inicio';
   $('#app').innerHTML = views[view]();
+  const menu = document.querySelector('.menu');
+  if (menu) menu.hidden = !user;
+  document.body.classList.toggle('sem-menu', !user);
   document.querySelectorAll('.menu button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view));
   bindView();
   window.scrollTo({ top: 0 });
 }
-function go(v){ view = v; render(); }
+function go(v){
+  if (!user) { view = 'apresentacao'; render(); return; }
+  view = v; render();
+}
 
 function bindView(){
   const bc = $('#buscaCurso');
@@ -216,7 +273,9 @@ function bindView(){
         : '<div class="aviso">Nenhum aparelho conectado ainda. Gera o código e digita no Android.</div>';
     } catch (err) { $('#areaAparelhos').innerHTML = `<div class="aviso erro">${esc(err.message)}</div>`; }
   };
-  const ac = $('#abrirConta'); if (ac) ac.onclick = openAccount;
+  const ac = $('#abrirConta'); if (ac) ac.onclick = () => openAccount();
+  document.querySelectorAll('[data-conta]').forEach(b => b.onclick = () => openAccount(b.dataset.conta));
+  if (view === 'apresentacao') initGoogleButton();
   bindCards();
 }
 function bindCards(){
@@ -231,6 +290,7 @@ function bindCards(){
 }
 
 function openCourse(id){
+  if (!user) { openAccount('register'); return; }
   const c = C.courses.find(x => x.id === id); if (!c) return;
   const done = state.progress['curso:'+id] === 'done';
   modal(`<span class="area" style="color:var(--dourado2);font-weight:700">${esc(c.area)} · GRÁTIS</span>
@@ -238,11 +298,12 @@ function openCourse(id){
   <p>${c.lessons} aulas · nível ${esc(c.level)} · aprende lendo, ouvindo, praticando ou conversando com a AXIA, e troca de jeito no meio da aula quando quiser.</p>
   <div class="acoes"><button class="btn" id="fazerCurso">${done ? 'Curso concluído ✓' : 'Marcar como concluído'}</button>
   <button class="btn secundario" id="cursoAxia">Pedir pra AXIA me ensinar</button>
-  <button class="btn secundario" onclick="document.querySelector('#modalFundo').hidden=true">Fechar</button></div>`);
+  <button class="btn secundario" onclick="closeModal()">Fechar</button></div>`);
   $('#fazerCurso').onclick = async () => { state.progress['curso:'+id] = 'done'; await saveState(); closeModal(); render(); };
   $('#cursoAxia').onclick = () => { closeModal(); chatMsgs.push({ role:'user', content:'Quero fazer o curso ' + c.title + '. Me ensina do começo, no meu ritmo.' }); go('axia'); };
 }
 function openGuide(id){
+  if (!user) { openAccount('register'); return; }
   const g = C.guides.find(x => x.id === id); if (!g) return;
   modal(`<span style="color:var(--dourado2);font-weight:700">${esc(g.area)}</span>
   <h2>${esc(g.title)}</h2>
@@ -252,7 +313,7 @@ function openGuide(id){
   <p><strong>Erros comuns:</strong><br>${g.mistakes.map(m => '• ' + esc(m)).join('<br>')}</p>
   <div class="acoes"><button class="btn" id="guiaFeito">Já fiz ✓</button>
   <button class="btn secundario" id="guiaOuvir">Ouvir passo a passo</button>
-  <button class="btn secundario" onclick="document.querySelector('#modalFundo').hidden=true">Fechar</button></div>`);
+  <button class="btn secundario" onclick="closeModal()">Fechar</button></div>`);
   document.querySelectorAll('[data-passo]').forEach(ch => ch.onchange = () => ch.closest('li').classList.toggle('feito', ch.checked));
   $('#guiaFeito').onclick = async () => { state.progress['guia:'+id] = 'done'; await saveState(); closeModal(); render(); };
   $('#guiaOuvir').onclick = () => { if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(g.title + '. ' + g.steps.join(' '))); };
@@ -287,7 +348,7 @@ async function initGoogleButton(){
   }
   try {
     await loadGoogleScript();
-    google.accounts.id.initialize({ client_id: clientId, callback: handleGoogleCredential, auto_select: false, cancel_on_tap_outside: true });
+    if (!googleInitialized) { google.accounts.id.initialize({ client_id: clientId, callback: handleGoogleCredential, auto_select: false, cancel_on_tap_outside: true }); googleInitialized = true; }
     area.innerHTML = '<div id="googleBtn"></div>';
     google.accounts.id.renderButton($('#googleBtn'), { type:'standard', theme:'outline', size:'large', text:'continue_with', shape:'pill', logo_alignment:'left', locale:'pt-BR', width: 320 });
   } catch {
@@ -310,7 +371,8 @@ async function afterLogin(d){
   else await saveState();
   updateContaBtn();
   if (fromApp) { await showReturnToApp(d && d.pairing); return; }
-  closeModal(); render();
+  view = 'inicio'; closeModal(); render();
+  toast('Tu entrou 💜');
 }
 async function showReturnToApp(pairing){
   let p = pairing;
@@ -318,7 +380,7 @@ async function showReturnToApp(pairing){
     try { p = await api('/api/pairing/create', { method:'POST', body:'{}' }); }
     catch (err) {
       modal(`<h2>Tu já estás dentro 💜</h2><p class="sub">${esc(err.message)}</p>
-      <div class="acoes"><button class="btn secundario" onclick="document.querySelector('#modalFundo').hidden=true">Fechar</button></div>`);
+      <div class="acoes"><button class="btn secundario" onclick="closeModal()">Fechar</button></div>`);
       render(); return;
     }
   }
@@ -326,18 +388,18 @@ async function showReturnToApp(pairing){
   <p class="sub">Toca no botão pra voltar pro aplicativo já conectado. O código vale ${p.expiresInMinutes} minutos.</p>
   <div class="codigo">${esc(p.code)}</div>
   <div class="acoes"><a class="btn" href="${esc(p.deepLink)}">Voltar pro aplicativo</a>
-  <button class="btn secundario" onclick="document.querySelector('#modalFundo').hidden=true">Continuar no site</button></div>
+  <button class="btn secundario" onclick="closeModal()">Continuar no site</button></div>
   <p class="sub">Se o botão não abrir o aplicativo, digita o código lá em <strong>Conectar ao site</strong>.</p>`);
   render();
 }
-function openAccount(){
+function openAccount(modoInicial){
   if (user) {
     if (fromApp) { showReturnToApp(null); return; }
     modal(`<h2>Minha conta</h2><p class="sub">${esc(user.name)}<br>${esc(user.email)}</p>
     <div class="acoes"><button class="btn" id="sair">Sair da conta</button>
-    <button class="btn secundario" onclick="document.querySelector('#modalFundo').hidden=true">Fechar</button></div>
+    <button class="btn secundario" onclick="closeModal()">Fechar</button></div>
     <p class="sub" style="margin-top:14px"><a href="/privacidade">Política de Privacidade</a></p>`);
-    $('#sair').onclick = async () => { await api('/api/auth/logout', { method:'POST', body:'{}' }).catch(()=>{}); user = null; updateContaBtn(); closeModal(); render(); };
+    $('#sair').onclick = async () => { await api('/api/auth/logout', { method:'POST', body:'{}' }).catch(()=>{}); user = null; view = 'apresentacao'; updateContaBtn(); closeModal(); render(); toast('Tu saiu. Até já 💜'); };
     return;
   }
   modal(`<h2>Entrar no AXJLearn</h2><p class="sub">Conta gratuita, sem pagamento. Serve pra salvar teu progresso e ligar site e celular.</p>
@@ -353,7 +415,8 @@ function openAccount(){
   </form>
   <p class="sub" style="margin-top:14px">Ao entrar, tu concorda com a <a href="/privacidade">Política de Privacidade</a>.</p>`);
   initGoogleButton();
-  let modo = 'login';
+  let modo = modoInicial === 'register' ? 'register' : 'login';
+  setTimeout(() => { const campo = modo === 'register' ? $('#nome') : $('#email'); if (campo) campo.focus(); }, 60);
   document.querySelectorAll('#formConta [data-modo]').forEach(b => b.onclick = () => modo = b.dataset.modo);
   $('#formConta').onsubmit = async e => {
     e.preventDefault();
@@ -365,7 +428,7 @@ function openAccount(){
   };
 }
 function updateContaBtn(){ $('#contaBtn').textContent = user ? user.name.split(' ')[0] + ' ▾' : 'Entrar'; }
-$('#contaBtn').onclick = openAccount;
+$('#contaBtn').onclick = () => openAccount();
 document.querySelectorAll('.menu button').forEach(b => b.onclick = () => go(b.dataset.nav));
 document.querySelector('.marca').onclick = e => { e.preventDefault(); go('inicio'); };
 
@@ -376,5 +439,6 @@ document.querySelector('.marca').onclick = e => { e.preventDefault(); go('inicio
     if (user) { const s = await api('/api/state').catch(() => null); if (s && s.state) state = { ...emptyState(), ...s.state }; }
   } catch {}
   updateContaBtn(); render();
-  if (fromApp) openAccount();
+  if (fromApp && !user) openAccount();
+  else if (fromApp && user) showReturnToApp(null);
 })();
