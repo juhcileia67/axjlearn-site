@@ -13,6 +13,9 @@ services:
         value: production
       - key: SESSION_SECRET
         generateValue: true
+      # Entrar com Google: ID público do cliente OAuth (tipo Web), criado no Google Cloud.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
       # AXIA: preencher no painel do Render (Environment), nunca no código.
       - key: AXIA_API_KEY
         sync: false

@@ -3,6 +3,9 @@ const C = window.AXJ_CATALOG;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let user = null, axiaLigada = false, view = 'inicio';
+const fromApp = new URLSearchParams(location.search).get('from') === 'app';
+if (fromApp) view = 'conectar';
+let googleClientId = null, googleConfigChecked = false, googleScriptPromise = null;
 let state = loadLocal();
 let chatMsgs = [];
 
@@ -130,7 +133,7 @@ const views = {
     ${user ? `<div class="acoes"><button class="btn" id="gerarCodigo">Gerar código de conexão</button>
       <button class="btn secundario" id="verAparelhos">Ver aparelhos conectados</button></div>
       <div id="areaCodigo"></div><div id="areaAparelhos"></div>`
-    : `<div class="aviso">Primeiro entra na tua conta (ou cria uma grátis). Depois tu gera um código de 6 números e digita no aplicativo Android, em <strong>Conectar ao site</strong>.</div>
+    : `<div class="aviso">Primeiro entra na tua conta com Google, e-mail e senha, ou cria uma grátis. Depois tu gera um código de 6 números e digita no aplicativo Android, em <strong>Conectar ao site</strong>.</div>
       <div class="acoes"><button class="btn" id="abrirConta">Entrar ou criar conta grátis</button></div>`}
     <div class="aviso">Estado honesto: a sincronização só acontece depois que o aplicativo Android digitar o código e conectar. Antes disso, nada é fingido como conectado.</div>
     ${footer()}`;
@@ -256,8 +259,80 @@ function openGuide(id){
 }
 
 /* ---------- conta ---------- */
+async function loadGoogleConfig(){
+  if (googleConfigChecked) return googleClientId;
+  googleConfigChecked = true;
+  try { const d = await api('/api/auth/google/config'); googleClientId = d.enabled ? d.clientId : null; }
+  catch { googleClientId = null; }
+  return googleClientId;
+}
+function loadGoogleScript(){
+  if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
+  if (!googleScriptPromise) googleScriptPromise = new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = 'https://accounts.google.com/gsi/client';
+    el.async = true; el.defer = true;
+    el.onload = resolve; el.onerror = reject;
+    document.head.appendChild(el);
+  });
+  return googleScriptPromise;
+}
+async function initGoogleButton(){
+  const area = $('#googleArea'); if (!area) return;
+  const clientId = await loadGoogleConfig();
+  if (!$('#googleArea')) return;
+  if (!clientId) {
+    area.innerHTML = '<div class="aviso">Entrar com Google está sendo ligado. Por enquanto, usa e-mail e senha aqui embaixo.</div>';
+    return;
+  }
+  try {
+    await loadGoogleScript();
+    google.accounts.id.initialize({ client_id: clientId, callback: handleGoogleCredential, auto_select: false, cancel_on_tap_outside: true });
+    area.innerHTML = '<div id="googleBtn"></div>';
+    google.accounts.id.renderButton($('#googleBtn'), { type:'standard', theme:'outline', size:'large', text:'continue_with', shape:'pill', logo_alignment:'left', locale:'pt-BR', width: 320 });
+  } catch {
+    area.innerHTML = '<div class="aviso erro">Não consegui carregar o botão do Google agora. Entra com e-mail e senha ou tenta de novo.</div>';
+  }
+}
+async function handleGoogleCredential(response){
+  const erro = $('#contaErro');
+  try {
+    const d = await api('/api/auth/google', { method:'POST', body: JSON.stringify({ credential: response.credential, returnToApp: fromApp }) });
+    user = d.user;
+    await afterLogin(d);
+  } catch (err) {
+    if (erro) erro.innerHTML = `<div class="aviso erro">${esc(err.message)}</div>`;
+  }
+}
+async function afterLogin(d){
+  const s = await api('/api/state').catch(() => null);
+  if (s && s.state && (s.state.updatedAt || Object.keys(s.state.progress || {}).length)) state = { ...emptyState(), ...s.state };
+  else await saveState();
+  updateContaBtn();
+  if (fromApp) { await showReturnToApp(d && d.pairing); return; }
+  closeModal(); render();
+}
+async function showReturnToApp(pairing){
+  let p = pairing;
+  if (!p) {
+    try { p = await api('/api/pairing/create', { method:'POST', body:'{}' }); }
+    catch (err) {
+      modal(`<h2>Tu já estás dentro 💜</h2><p class="sub">${esc(err.message)}</p>
+      <div class="acoes"><button class="btn secundario" onclick="document.querySelector('#modalFundo').hidden=true">Fechar</button></div>`);
+      render(); return;
+    }
+  }
+  modal(`<h2>Pronto, ${esc(user ? user.name.split(' ')[0] : '')}! 💜</h2>
+  <p class="sub">Toca no botão pra voltar pro aplicativo já conectado. O código vale ${p.expiresInMinutes} minutos.</p>
+  <div class="codigo">${esc(p.code)}</div>
+  <div class="acoes"><a class="btn" href="${esc(p.deepLink)}">Voltar pro aplicativo</a>
+  <button class="btn secundario" onclick="document.querySelector('#modalFundo').hidden=true">Continuar no site</button></div>
+  <p class="sub">Se o botão não abrir o aplicativo, digita o código lá em <strong>Conectar ao site</strong>.</p>`);
+  render();
+}
 function openAccount(){
   if (user) {
+    if (fromApp) { showReturnToApp(null); return; }
     modal(`<h2>Minha conta</h2><p class="sub">${esc(user.name)}<br>${esc(user.email)}</p>
     <div class="acoes"><button class="btn" id="sair">Sair da conta</button>
     <button class="btn secundario" onclick="document.querySelector('#modalFundo').hidden=true">Fechar</button></div>`);
@@ -265,6 +340,8 @@ function openAccount(){
     return;
   }
   modal(`<h2>Entrar no AXJLearn</h2><p class="sub">Conta gratuita, sem pagamento. Serve pra salvar teu progresso e ligar site e celular.</p>
+  <div id="googleArea" class="google-area"><p class="sub">Carregando Entrar com Google…</p></div>
+  <div class="divisor"><span>ou com e-mail e senha</span></div>
   <form id="formConta">
     <label for="nome">Nome (só pra criar conta)</label><input id="nome" type="text" autocomplete="name">
     <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required>
@@ -273,6 +350,7 @@ function openAccount(){
     <div class="acoes"><button class="btn" type="submit" data-modo="login">Entrar</button>
     <button class="btn secundario" type="submit" data-modo="register">Criar conta grátis</button></div>
   </form>`);
+  initGoogleButton();
   let modo = 'login';
   document.querySelectorAll('#formConta [data-modo]').forEach(b => b.onclick = () => modo = b.dataset.modo);
   $('#formConta').onsubmit = async e => {
@@ -280,10 +358,7 @@ function openAccount(){
     try {
       const d = await api('/api/auth/' + modo, { method:'POST', body: JSON.stringify({ name: $('#nome').value, email: $('#email').value, password: $('#senha').value }) });
       user = d.user;
-      const s = await api('/api/state').catch(() => null);
-      if (s && s.state && (s.state.updatedAt || Object.keys(s.state.progress || {}).length)) state = { ...emptyState(), ...s.state };
-      else await saveState();
-      updateContaBtn(); closeModal(); render();
+      await afterLogin(d);
     } catch (err) { $('#contaErro').innerHTML = `<div class="aviso erro">${esc(err.message)}</div>`; }
   };
 }
@@ -299,4 +374,5 @@ document.querySelector('.marca').onclick = e => { e.preventDefault(); go('inicio
     if (user) { const s = await api('/api/state').catch(() => null); if (s && s.state) state = { ...emptyState(), ...s.state }; }
   } catch {}
   updateContaBtn(); render();
+  if (fromApp) openAccount();
 })();

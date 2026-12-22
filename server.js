@@ -11,6 +11,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'axjlearn-db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const IS_PROD = process.env.NODE_ENV === 'production';
+const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || '').trim();
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 if (!process.env.SESSION_SECRET) console.warn('[AXJLearn] SESSION_SECRET não definida: sessões caem a cada reinício. Cadastre no Render.');
 
@@ -92,6 +93,58 @@ function deviceUser(req) {
 const publicUser = u => ({ id: u.id, name: u.name, email: u.email, createdAt: u.createdAt });
 const emptyState = () => ({ profile: {}, progress: {}, saved: [], notes: [], projects: [], achievements: [], communityPosts: [], updatedAt: null });
 
+function startSession(user) {
+  const t = token();
+  db.sessions.push({ tokenHash: sha256(t + SESSION_SECRET), userId: user.id, expiresAt: Date.now() + 30 * 24 * 3600e3 });
+  return t;
+}
+function createPairingCode(user) {
+  const code = String(crypto.randomInt(100000, 1000000));
+  db.pairingCodes = db.pairingCodes.filter(p => p.userId !== user.id && p.expiresAt > Date.now());
+  db.pairingCodes.push({ codeHash: sha256(code), userId: user.id, expiresAt: Date.now() + 10 * 60e3, used: false });
+  return { code, expiresInMinutes: 10, deepLink: 'axjlearn://pair?code=' + code };
+}
+
+/* ---------- Entrar com Google (Google Identity Services) ----------
+   O navegador recebe um ID token (JWT) do Google e manda pra cá.
+   Conferimos assinatura (chaves públicas JWKS do Google, com cache),
+   emissor, audiência, validade e e-mail verificado. O token nunca é
+   registrado em log nem guardado. Nenhum segredo do Google fica no site:
+   o GOOGLE_CLIENT_ID é público por natureza. */
+let googleJwksCache = { keys: [], expiresAt: 0 };
+async function googleJwks() {
+  if (googleJwksCache.keys.length && googleJwksCache.expiresAt > Date.now()) return googleJwksCache.keys;
+  const r = await fetch('https://www.googleapis.com/oauth2/v3/certs');
+  if (!r.ok) throw new Error('jwks ' + r.status);
+  const data = await r.json();
+  const maxAge = Number((String(r.headers.get('cache-control') || '').match(/max-age=(\d+)/) || [])[1] || 3600);
+  googleJwksCache = { keys: Array.isArray(data.keys) ? data.keys : [], expiresAt: Date.now() + Math.max(60, maxAge) * 1000 };
+  return googleJwksCache.keys;
+}
+const b64urlJson = part => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+async function verifyGoogleIdToken(credential) {
+  const parts = String(credential || '').split('.');
+  if (parts.length !== 3) throw new Error('formato');
+  const header = b64urlJson(parts[0]);
+  const payload = b64urlJson(parts[1]);
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('algoritmo');
+  let jwk = (await googleJwks()).find(k => k.kid === header.kid);
+  if (!jwk) { googleJwksCache.expiresAt = 0; jwk = (await googleJwks()).find(k => k.kid === header.kid); }
+  if (!jwk) throw new Error('chave');
+  const key = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  const ok = crypto.verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]), key, Buffer.from(parts[2], 'base64url'));
+  if (!ok) throw new Error('assinatura');
+  const now = Math.floor(Date.now() / 1000);
+  if (!['accounts.google.com', 'https://accounts.google.com'].includes(payload.iss)) throw new Error('emissor');
+  if (payload.aud !== GOOGLE_CLIENT_ID) throw new Error('audiência');
+  if (!payload.exp || payload.exp <= now) throw new Error('vencido');
+  if (payload.iat && payload.iat > now + 300) throw new Error('iat');
+  if (!payload.sub) throw new Error('sub');
+  const email = clean(payload.email, 160).toLowerCase();
+  if (!emailOk(email) || !(payload.email_verified === true || payload.email_verified === 'true')) throw new Error('e-mail');
+  return { sub: String(payload.sub), email, name: clean(payload.name, 80) };
+}
+
 /* ---------- AXIA (provedor por variável de ambiente) ---------- */
 function axiaConfigured() { return Boolean(process.env.AXIA_API_KEY && process.env.AXIA_MODEL); }
 async function axiaChat(messages) {
@@ -117,7 +170,7 @@ async function api(req, res, url) {
   const ip = req.socket.remoteAddress || 'ip';
   const route = url.pathname;
 
-  if (route === '/api/health') return sendJson(res, 200, { ok: true, app: 'AXJLearn', axiaLigada: axiaConfigured() });
+  if (route === '/api/health') return sendJson(res, 200, { ok: true, app: 'AXJLearn', axiaLigada: axiaConfigured(), googleLigado: Boolean(GOOGLE_CLIENT_ID) });
 
   if (route === '/api/auth/register' && req.method === 'POST') {
     if (rateLimited('reg:' + ip, 10, 15 * 60e3)) return sendJson(res, 429, { erro: 'Muitas tentativas. Espera um pouquinho.' });
@@ -127,8 +180,7 @@ async function api(req, res, url) {
     if (db.users.some(u => u.email === email)) return sendJson(res, 409, { erro: 'Esse e-mail já tem conta. Tenta entrar.' });
     const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState() };
     db.users.push(user);
-    const t = token();
-    db.sessions.push({ tokenHash: sha256(t + SESSION_SECRET), userId: user.id, expiresAt: Date.now() + 30 * 24 * 3600e3 });
+    const t = startSession(user);
     saveDb();
     return sendJson(res, 201, { user: publicUser(user) }, { 'Set-Cookie': sessionCookie(t, 30 * 24 * 3600) });
   }
@@ -138,11 +190,40 @@ async function api(req, res, url) {
     const b = await readBody(req);
     const email = clean(b.email, 160).toLowerCase();
     const user = db.users.find(u => u.email === email);
+    if (user && !user.passwordHash && user.googleSub) return sendJson(res, 401, { erro: 'Essa conta entra com o Google. Toca em “Entrar com Google”.' });
     if (!user || !checkPassword(String(b.password || ''), user.passwordHash)) return sendJson(res, 401, { erro: 'E-mail ou senha não conferem.' });
-    const t = token();
-    db.sessions.push({ tokenHash: sha256(t + SESSION_SECRET), userId: user.id, expiresAt: Date.now() + 30 * 24 * 3600e3 });
+    const t = startSession(user);
     saveDb();
     return sendJson(res, 200, { user: publicUser(user) }, { 'Set-Cookie': sessionCookie(t, 30 * 24 * 3600) });
+  }
+
+  if (route === '/api/auth/google/config' && req.method === 'GET') {
+    return sendJson(res, 200, { enabled: Boolean(GOOGLE_CLIENT_ID), clientId: GOOGLE_CLIENT_ID || null });
+  }
+
+  if (route === '/api/auth/google' && req.method === 'POST') {
+    if (rateLimited('google:' + ip, 20, 15 * 60e3)) return sendJson(res, 429, { erro: 'Muitas tentativas. Espera um pouquinho.' });
+    if (!GOOGLE_CLIENT_ID) return sendJson(res, 503, { erro: 'O “Entrar com Google” ainda está sendo ligado. Por enquanto, entra com e-mail e senha.' });
+    const b = await readBody(req);
+    let perfil;
+    try { perfil = await verifyGoogleIdToken(b.credential); }
+    catch { return sendJson(res, 401, { erro: 'Não consegui confirmar tua conta do Google. Tenta de novo.' }); }
+    let user = db.users.find(u => u.googleSub === perfil.sub);
+    if (!user) {
+      user = db.users.find(u => u.email === perfil.email);
+      if (user) {
+        // E-mail já verificado pelo Google: vincula na conta que já existe, sem duplicar.
+        user.googleSub = perfil.sub;
+        if (!user.name && perfil.name) user.name = perfil.name;
+      } else {
+        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState() };
+        db.users.push(user);
+      }
+    }
+    const t = startSession(user);
+    const pairing = b.returnToApp ? createPairingCode(user) : null;
+    saveDb();
+    return sendJson(res, 200, { user: publicUser(user), ...(pairing ? { pairing } : {}) }, { 'Set-Cookie': sessionCookie(t, 30 * 24 * 3600) });
   }
 
   if (route === '/api/auth/logout' && req.method === 'POST') {
@@ -154,7 +235,7 @@ async function api(req, res, url) {
 
   if (route === '/api/me') {
     const u = currentUser(req);
-    return sendJson(res, 200, { user: u ? publicUser(u) : null, axiaLigada: axiaConfigured() });
+    return sendJson(res, 200, { user: u ? publicUser(u) : null, axiaLigada: axiaConfigured(), googleLigado: Boolean(GOOGLE_CLIENT_ID) });
   }
 
   /* estado do aluno (site) */
@@ -175,11 +256,9 @@ async function api(req, res, url) {
   if (route === '/api/pairing/create' && req.method === 'POST') {
     const u = currentUser(req); if (!u) return sendJson(res, 401, { erro: 'Entra na tua conta primeiro.' });
     if (rateLimited('pair:' + u.id, 10, 15 * 60e3)) return sendJson(res, 429, { erro: 'Muitos códigos. Espera um pouquinho.' });
-    const code = String(crypto.randomInt(100000, 1000000));
-    db.pairingCodes = db.pairingCodes.filter(p => p.userId !== u.id && p.expiresAt > Date.now());
-    db.pairingCodes.push({ codeHash: sha256(code), userId: u.id, expiresAt: Date.now() + 10 * 60e3, used: false });
+    const pairing = createPairingCode(u);
     saveDb();
-    return sendJson(res, 201, { code, expiresInMinutes: 10, instrucao: 'Digita esse código no aplicativo Android, em Conectar ao site.' });
+    return sendJson(res, 201, { ...pairing, instrucao: 'Digita esse código no aplicativo Android, em Conectar ao site.' });
   }
   if (route === '/api/pairing/claim' && req.method === 'POST') {
     if (rateLimited('claim:' + ip, 20, 15 * 60e3)) return sendJson(res, 429, { erro: 'Muitas tentativas. Espera um pouquinho.' });
@@ -260,6 +339,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   try {
     if (url.pathname.startsWith('/api/')) await api(req, res, url);
     else serveStatic(req, res, url);

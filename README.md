@@ -19,7 +19,9 @@ e os guias concluídos sincronizam entre os dois depois do pareamento por códig
 - **Comunidade**: grupos de estudo e mural.
 - **Conectar o aplicativo Android**: gera código de 6 números para digitar no app.
 - **Contas gratuitas** com senha guardada com hash (nunca em texto puro), cookie seguro
-  e limite de tentativas nos pontos sensíveis.
+  e limite de tentativas nos pontos sensíveis. Também tem **Entrar com Google**
+  (Google Identity Services) quando `GOOGLE_CLIENT_ID` estiver cadastrado; sem ele,
+  a tela avisa com honestidade e o login por e-mail continua funcionando.
 - **API de sincronização** para o Android: perfil, cursos, guias, progresso, anotações,
   projetos e conquistas.
 
@@ -47,12 +49,40 @@ e os guias concluídos sincronizam entre os dois depois do pareamento por códig
 |---|---|---|
 | `NODE_ENV` | Modo produção (cookie seguro) | `production` (já vem no render.yaml) |
 | `SESSION_SECRET` | Protege as sessões de login | O Blueprint gera sozinho; se criar na mão, inventa um texto longo e secreto |
+| `GOOGLE_CLIENT_ID` | Liga o “Entrar com Google” | ID público do cliente OAuth tipo **Web** criado no Google Cloud (não é segredo; nunca colocar o *client secret* aqui) |
 | `AXIA_API_KEY` | Chave do provedor de IA da AXIA | Colar direto no painel do Render, **nunca no chat nem no código** |
 | `AXIA_MODEL` | Nome do modelo de IA escolhido | Ex.: o modelo que ela contratar/ativar no provedor |
 | `AXIA_BASE_URL` | Endereço do provedor (opcional) | Só se não for o padrão compatível com OpenAI; pode deixar vazio |
 
 Sem `AXIA_API_KEY` + `AXIA_MODEL`, o site abre e funciona inteiro, e a tela da AXIA
 mostra com honestidade que ela ainda precisa ser ligada no servidor. Nada é fingido.
+
+
+## Entrar com Google (site e aplicativo)
+
+O botão oficial do Google aparece na tela de conta quando `GOOGLE_CLIENT_ID`
+estiver cadastrado no Render. Sem essa variável, o site mostra “Entrar com
+Google está sendo ligado” e o login por e-mail/senha segue normal.
+
+### O que a Juciléia faz uma vez no Google Cloud
+
+1. Entra em **console.cloud.google.com** com a conta Google dela e cria (ou
+   escolhe) um projeto, ex.: **AXJLearn**.
+2. Em **APIs e serviços → Tela de consentimento OAuth**: tipo **Externo**, nome
+   do app **AXJLearn**, e-mail de suporte dela; salva e publica o app.
+3. Em **APIs e serviços → Credenciais → Criar credenciais → ID do cliente OAuth**:
+   tipo **Aplicativo da Web**, nome **AXJLearn site**.
+4. Em **Origens JavaScript autorizadas**, adiciona exatamente:
+   `https://axjlearn.onrender.com`
+   (sem barra no final). Não precisa de URI de redirecionamento para este fluxo.
+5. Copia o **ID do cliente** (termina em `.apps.googleusercontent.com`) e cadastra
+   no Render em **Environment → GOOGLE_CLIENT_ID**. O *client secret* não é usado
+   aqui e não deve ser mandado pelo chat nem colocado no código.
+
+Depois disso, quem já tem conta com o mesmo e-mail verificado entra na mesma
+conta (sem duplicar). Vindo do aplicativo (`?from=app`), depois de entrar o
+site gera o código de pareamento e mostra **“Voltar pro aplicativo”**
+(`axjlearn://pair?code=...`).
 
 ## Limites honestos do plano gratuito
 
