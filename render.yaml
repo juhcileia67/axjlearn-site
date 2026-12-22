@@ -1,0 +1,22 @@
+# AXJLearn Cursos Livres — para subir na OUTRA conta Render da Juciléia.
+# Nenhum segredo aqui dentro: os valores são cadastrados direto no painel do Render.
+services:
+  - type: web
+    name: axjlearn
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      # AXIA: preencher no painel do Render (Environment), nunca no código.
+      - key: AXIA_API_KEY
+        sync: false
+      - key: AXIA_MODEL
+        sync: false
+      - key: AXIA_BASE_URL
+        sync: false

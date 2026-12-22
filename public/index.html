@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AXJLearn Cursos Livres — aprende qualquer coisa, do teu jeito</title>
+<meta name="description" content="Cursos gratuitos, a professora virtual AXIA e a seção Mãe, como faz? para as coisas da vida real que ninguém te ensinou.">
+<link rel="icon" href="/assets/logo-axjlearn.jpg">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topo">
+  <a class="marca" href="#inicio" data-nav="inicio">
+    <span class="medalhao"><img src="/assets/logo-axjlearn.jpg" alt="Símbolo do AXJLearn"></span>
+    <span class="marca-texto"><strong>AXJLearn</strong><small>Cursos Livres · tudo grátis</small></span>
+  </a>
+  <button class="conta-btn" id="contaBtn" type="button">Entrar</button>
+</header>
+
+<main id="app" aria-live="polite"></main>
+
+<nav class="menu" aria-label="Menu principal">
+  <button data-nav="inicio" class="ativo" type="button"><span>⌂</span>Início</button>
+  <button data-nav="explorar" type="button"><span>◎</span>Explorar</button>
+  <button data-nav="axia" type="button"><span>✦</span>AXIA</button>
+  <button data-nav="vida" type="button"><span>♥</span>Vida real</button>
+  <button data-nav="espaco" type="button"><span>◐</span>Espaço</button>
+  <button data-nav="comunidade" type="button"><span>◍</span>Grupos</button>
+  <button data-nav="conectar" type="button"><span>▣</span>Celular</button>
+</nav>
+
+<div class="modal-fundo" id="modalFundo" hidden>
+  <div class="modal" role="dialog" aria-modal="true" id="modalCaixa"></div>
+</div>
+
+<script src="/catalog.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
