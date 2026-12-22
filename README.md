@@ -96,6 +96,11 @@ site gera o código de pareamento e mostra **“Voltar pro aplicativo”**
     A estrutura já separa o banco do resto do código para facilitar essa troca.
 - **Banda**: o site é leve de propósito (sem bibliotecas pesadas, logo única em cache),
   para não repetir o susto de banda dos outros sites.
+- **Google rápido e cache sem mistura**: o Client ID público já vai embutido na página,
+  o script do Google carrega em paralelo com preconnect/preload, o botão nasce como
+  esqueleto premium e as chaves JWKS aquecem na subida do servidor. HTML revalida;
+  JS/CSS versionados (`ASSET_VERSION` em `server.js`, hoje `20261222-6`) são imutáveis
+  e comprimidos com Brotli/gzip. A cada publicação com JS/CSS novos, suba a versão.
 
 ## Ligação com o aplicativo Android
 

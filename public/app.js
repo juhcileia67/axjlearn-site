@@ -5,7 +5,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 let user = null, axiaLigada = false, view = 'inicio';
 let fromApp = new URLSearchParams(location.search).get('from') === 'app';
 if (fromApp) view = 'conectar';
-let googleClientId = null, googleConfigChecked = false, googleScriptPromise = null, googleInitialized = false;
+let googleClientId = window.__AXJ_GOOGLE_CLIENT_ID__ || null, googleConfigChecked = !!googleClientId, googleScriptPromise = window.__AXJ_GOOGLE_SCRIPT_PROMISE__ || null, googleInitialized = false, googleRenderizando = false;
 let state = loadLocal();
 let chatMsgs = [];
 
@@ -24,6 +24,19 @@ async function api(path, opts){
 const certificadoDe = id => (state.certificates || []).find(c => c.courseId === id);
 const doneCount = () => Object.entries(state.progress).filter(([k,v]) => v === 'done' && (!k.startsWith('curso:') || certificadoDe(k.slice(6)))).length;
 const xp = () => doneCount() * 50 + state.saved.length * 5;
+const googleSkeleton = () => `<div class="google-esqueleto" role="status" aria-label="Carregando Entrar com Google"><span class="google-g" aria-hidden="true">G</span><span class="google-esqueleto-texto">Continuar com o Google</span><span class="google-esqueleto-brilho" aria-hidden="true"></span></div>`;
+const iconePeca = nome => {
+  const n = String(nome || '').toLowerCase();
+  if (/program|celular|tecnolog|vídeo|video/.test(n)) return '⌘';
+  if (/matem|enem|concurso|portugu|ingl|escrita|reda/.test(n)) return '✎';
+  if (/sobrancelha|beleza|saúde|saude/.test(n)) return '✿';
+  if (/dinheiro|banco|documento/.test(n)) return '◈';
+  if (/casa|comida|cozinha|roupa/.test(n)) return '⌂';
+  if (/rede|comunidade|grupo/.test(n)) return '◎';
+  return '✦';
+};
+const axiaEmblema = () => `<div class="axia-presenca" aria-hidden="true"><span class="hero-orbita orbita-a"></span><span class="hero-orbita orbita-b"></span><svg class="axia-emblema" viewBox="0 0 180 210"><defs><linearGradient id="axiaCristal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe6a3"/><stop offset=".38" stop-color="#e8b64c"/><stop offset=".68" stop-color="#e0449c"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient><linearGradient id="axiaVelo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M90 10 L151 82 L90 200 L29 82 Z" fill="url(#axiaCristal)"/><path d="M90 10 L117 82 L90 200 L63 82 Z" fill="url(#axiaVelo)"/><path d="M29 82 H151 M90 10 L63 82 L90 200 L117 82" fill="none" stroke="#fff3cf" stroke-width="2" opacity=".72"/><circle cx="90" cy="82" r="17" fill="#1b0830" opacity=".9"/><path d="M90 65 L103 82 L90 99 L77 82 Z" fill="#f6d488"/><circle cx="90" cy="82" r="4" fill="#fff"/></svg><span class="axia-presenca-nome">AXIA</span></div>`;
+
 
 function modal(html, variante){
   if (!String(html || '').trim()) { closeModal(); return; }
@@ -205,6 +218,7 @@ function courseCard(c, i){
   const done = !!certificadoDe(c.id);
   const saved = state.saved.includes('curso:'+c.id);
   return `<article class="cartao curso ${acento(c.area)}${i === 0 ? ' cartao-destaque' : ''}">
+  <div class="cartao-arte curso-visual" aria-hidden="true"><span class="peca-icone">${iconePeca(c.area + ' ' + c.title)}</span><span class="cartao-arte-num">${String(i + 1).padStart(2,'0')}</span></div>
   <div class="cartao-topo"><span class="area">${esc(c.area)}</span><span class="selo">GRÁTIS</span></div>
   <h3>${esc(c.title)}</h3><p>${esc(c.desc)}</p>
   <div class="rodape"><span>${c.lessons} aulas</span><span class="ponto" aria-hidden="true"></span><span>${esc(c.level)}</span>${done ? '<span class="feito-tag">certificado ✓</span>' : ''}</div>
@@ -214,6 +228,7 @@ function courseCard(c, i){
 function guideCard(g, i){
   const done = state.progress['guia:'+g.id] === 'done';
   return `<article class="cartao guia ${acento(g.area)}">
+  <div class="cartao-arte guia-visual" aria-hidden="true"><span class="peca-icone">${iconePeca(g.area + ' ' + g.title)}</span><span class="cartao-arte-num">${g.steps.length} passos</span></div>
   <div class="cartao-topo"><span class="area">${esc(g.area)}</span><span class="tempo">${g.minutes} min</span></div>
   <h3>${esc(g.title)}</h3>
   <p>${g.steps.length} passos, um de cada vez${done ? ' · <strong>já fiz ✓</strong>' : ''}</p>
@@ -233,14 +248,14 @@ const views = {
         <p class="lp-lead">A <strong>AXIA</strong> é tua professora particular: ela cria o curso do zero, entende onde tu trava e muda o jeito de explicar — até te acompanhar <strong>dentro de outros aplicativos</strong>, enquanto tu pratica de verdade.</p>
         <div class="acoes apresentacao-acoes">
           <button class="btn btn-grande" data-conta="register">Criar conta grátis <span aria-hidden="true">→</span></button>
-          <div id="googleArea" class="google-area"><p class="sub">Carregando Entrar com Google…</p></div>
+          <div id="googleArea" class="google-area" aria-busy="true">${googleSkeleton()}</div>
           <button class="btn secundario btn-grande" data-conta="login">Já tenho conta</button>
         </div>
         <ul class="lp-garantias">
           <li>Sem pagamento</li><li>Sem cartão</li><li>No teu ritmo</li><li>Site + aplicativo</li>
         </ul>
       </div>
-      <div class="axia-presenca" aria-hidden="true"><span class="orbita orbita-1"></span><span class="orbita orbita-2"></span><svg viewBox="0 0 160 190"><defs><linearGradient id="axiaCristal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d488"/><stop offset=".45" stop-color="#e0449c"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs><path d="M80 8 L138 78 L80 182 L22 78 Z" fill="url(#axiaCristal)" opacity=".94"/><path d="M80 8 L104 78 L80 182 L56 78 Z" fill="#fff" opacity=".16"/><path d="M22 78 H138" stroke="#ffe9b8" stroke-width="3" opacity=".7"/><circle cx="63" cy="84" r="7" fill="#1d0b33"/><circle cx="97" cy="84" r="7" fill="#1d0b33"/><circle cx="65" cy="81" r="2.4" fill="#fff"/><circle cx="99" cy="81" r="2.4" fill="#fff"/><path d="M68 106 Q80 116 92 106" fill="none" stroke="#1d0b33" stroke-width="5" stroke-linecap="round"/></svg><span class="axia-presenca-nome">AXIA</span></div><div class="lp-palco" aria-hidden="true">
+      ${axiaEmblema()}<div class="lp-palco" aria-hidden="true">
         <div class="orbita"></div>
         <div class="celular">
           <div class="celular-topo"><span></span><b>Editor de vídeo</b><span class="celular-tempo">00:12</span></div>
@@ -413,7 +428,7 @@ const views = {
         <div class="acoes"><button class="btn btn-grande" data-nav="axia">Conversar com a AXIA</button>
         <button class="btn secundario btn-grande" data-nav="conectar">Ligar meu celular</button></div>
       </div>
-      <div class="axia-presenca" aria-hidden="true"><span class="orbita orbita-1"></span><span class="orbita orbita-2"></span><svg viewBox="0 0 160 190"><defs><linearGradient id="axiaCristal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d488"/><stop offset=".45" stop-color="#e0449c"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs><path d="M80 8 L138 78 L80 182 L22 78 Z" fill="url(#axiaCristal)" opacity=".94"/><path d="M80 8 L104 78 L80 182 L56 78 Z" fill="#fff" opacity=".16"/><path d="M22 78 H138" stroke="#ffe9b8" stroke-width="3" opacity=".7"/><circle cx="63" cy="84" r="7" fill="#1d0b33"/><circle cx="97" cy="84" r="7" fill="#1d0b33"/><circle cx="65" cy="81" r="2.4" fill="#fff"/><circle cx="99" cy="81" r="2.4" fill="#fff"/><path d="M68 106 Q80 116 92 106" fill="none" stroke="#1d0b33" stroke-width="5" stroke-linecap="round"/></svg><span class="axia-presenca-nome">AXIA</span></div><div class="conversa-demo mini" aria-hidden="true">
+      ${axiaEmblema()}<div class="conversa-demo mini" aria-hidden="true">
         <div class="msg eu">Não entendi essa parte…</div>
         <div class="msg axia">Sem problema. Vou explicar com um exemplo da tua vida — e a gente só avança quando fizer sentido pra ti. 💜</div>
       </div>
@@ -731,7 +746,8 @@ function openGuide(id){
 
 /* ---------- conta ---------- */
 async function loadGoogleConfig(){
-  if (googleConfigChecked) return googleClientId;
+  if (googleClientId) return googleClientId;
+  if (googleConfigChecked) return null;
   googleConfigChecked = true;
   try { const d = await api('/api/auth/google/config'); googleClientId = d.enabled ? d.clientId : null; }
   catch { googleClientId = null; }
@@ -749,31 +765,50 @@ function loadGoogleScript(){
   return googleScriptPromise;
 }
 async function initGoogleButton(){
-  const area = $('#googleArea'); if (!area) return;
-  const clientId = await loadGoogleConfig();
-  if (!$('#googleArea')) return;
-  if (!clientId) {
-    area.innerHTML = '<div class="aviso">Entrar com Google está sendo ligado. Por enquanto, usa e-mail e senha aqui embaixo.</div>';
-    return;
-  }
+  const areas = [...document.querySelectorAll('.google-area')];
+  if (!areas.length || googleRenderizando) return;
+  googleRenderizando = true;
+  areas.forEach(area => { area.setAttribute('aria-busy','true'); if (!area.querySelector('.google-esqueleto')) area.innerHTML = googleSkeleton(); });
   try {
-    await loadGoogleScript();
-    if (!googleInitialized) { google.accounts.id.initialize({ client_id: clientId, callback: handleGoogleCredential, auto_select: false, cancel_on_tap_outside: true }); googleInitialized = true; }
-    area.innerHTML = '<div id="googleBtn"></div>';
-    const larguraGoogle = Math.max(240, Math.min(360, Math.floor(area.clientWidth || 320)));
-    google.accounts.id.renderButton($('#googleBtn'), { type:'standard', theme:'outline', size:'large', text:'continue_with', shape:'pill', logo_alignment:'left', locale:'pt-BR', width: larguraGoogle });
+    // Client ID já vem embutido e o script já vem carregando do <head>:
+    // os dois andam em paralelo, sem config -> script em sequência.
+    const [clientId] = await Promise.all([loadGoogleConfig(), loadGoogleScript().catch(() => null)]);
+    const atuais = [...document.querySelectorAll('.google-area')];
+    if (!atuais.length) return;
+    if (!clientId) {
+      atuais.forEach(area => { area.removeAttribute('aria-busy'); area.innerHTML = '<div class="aviso">Entrar com Google está sendo ligado. Por enquanto, usa e-mail e senha aqui embaixo.</div>'; });
+      return;
+    }
+    if (!(window.google && google.accounts && google.accounts.id)) throw new Error('script');
+    if (!googleInitialized) {
+      google.accounts.id.initialize({ client_id: clientId, callback: handleGoogleCredential, auto_select: false, cancel_on_tap_outside: true, itp_support: true });
+      googleInitialized = true;
+    }
+    atuais.forEach(area => {
+      area.removeAttribute('aria-busy');
+      area.innerHTML = '<div class="google-botao"></div>';
+      const larguraGoogle = Math.max(240, Math.min(380, Math.floor(area.clientWidth || 320)));
+      google.accounts.id.renderButton(area.querySelector('.google-botao'), { type:'standard', theme:'outline', size:'large', text:'continue_with', shape:'pill', logo_alignment:'left', locale:'pt-BR', width: larguraGoogle });
+    });
   } catch {
-    area.innerHTML = '<div class="aviso erro">Não consegui carregar o botão do Google agora. Entra com e-mail e senha ou tenta de novo.</div>';
-  }
+    document.querySelectorAll('.google-area').forEach(area => {
+      area.removeAttribute('aria-busy');
+      area.innerHTML = '<button type="button" class="google-esqueleto google-repetir"><span class="google-g" aria-hidden="true">G</span><span class="google-esqueleto-texto">Tentar o Google de novo</span></button>';
+      area.querySelector('.google-repetir').onclick = () => { googleScriptPromise = null; initGoogleButton(); };
+    });
+  } finally { googleRenderizando = false; }
 }
 async function handleGoogleCredential(response){
   const erro = $('#contaErro');
+  document.querySelectorAll('.google-area').forEach(area => { area.setAttribute('aria-busy','true'); area.innerHTML = googleSkeleton().replace('Continuar com o Google','Confirmando tua conta…'); });
   try {
     const d = await api('/api/auth/google', { method:'POST', body: JSON.stringify({ credential: response.credential, returnToApp: fromApp }) });
     user = d.user;
     await afterLogin(d);
   } catch (err) {
     if (erro) erro.innerHTML = `<div class="aviso erro">${esc(err.message)}</div>`;
+    else toast(err.message);
+    initGoogleButton();
   }
 }
 async function afterLogin(d){
@@ -821,7 +856,7 @@ function openAccount(modoInicial){
   <div class="login-marca"><span class="login-logo"><img src="/assets/logo-axjlearn.jpg" alt="Símbolo do AXJLearn"></span><span><strong>AXJLearn</strong><small>Cursos Livres · AXIA</small></span></div>
   <h2>${modoInicial === 'register' ? 'Criar tua conta grátis' : 'Entrar no AXJLearn'}</h2>
   <p class="sub">Conta gratuita, sem pagamento. Serve pra salvar teu progresso e ligar site e celular.</p>
-  <div id="googleArea" class="google-area"><p class="sub">Carregando Entrar com Google…</p></div>
+  <div id="googleArea" class="google-area" aria-busy="true">${googleSkeleton()}</div>
   <div class="divisor"><span>ou com e-mail e senha</span></div>
   <form id="formConta">
     <label for="nome">Nome (só pra criar conta)</label><input id="nome" type="text" autocomplete="name" placeholder="Teu nome">
@@ -862,12 +897,20 @@ document.querySelectorAll('.menu button').forEach(b => b.onclick = () => go(b.da
 document.querySelector('.marca').onclick = e => { e.preventDefault(); go('inicio'); };
 
 initBolha();
+let bootResolvido = false;
+const bootTimer = setTimeout(() => {
+  // Cold start do Render free: mostra a apresentação em vez de prender
+  // a pessoa num esqueleto. Quando /api/me voltar, a tela se corrige.
+  if (!bootResolvido && !fromApp) { updateContaBtn(); render(); }
+}, 1400);
 (async () => {
   try {
     const me = await api('/api/me');
     user = me.user; axiaLigada = me.axiaLigada;
     if (user) { const s = await api('/api/state').catch(() => null); if (s && s.state) state = { ...emptyState(), ...s.state }; }
   } catch {}
+  bootResolvido = true;
+  clearTimeout(bootTimer);
   updateContaBtn(); render();
   if (fromApp && !user) openAccount();
   else if (fromApp && user) showReturnToApp(null);

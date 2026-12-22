@@ -2,19 +2,27 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AXJLearn Cursos Livres — aprende qualquer coisa, do teu jeito</title>
 <meta name="description" content="A AXIA, tua professora particular, cria o curso no teu ritmo e te acompanha até dentro de outros aplicativos. Cursos livres gratuitos e a seção Mãe, como faz? para a vida real.">
-<meta name="theme-color" content="#160722">
+<meta name="theme-color" content="#14061f">
 <link rel="icon" href="/assets/logo-axjlearn.jpg">
-<style>[hidden]{display:none!important}.modal-fundo[hidden],.toast[hidden]{display:none!important;pointer-events:none!important}</style>
-<link rel="stylesheet" href="/styles.css?v=20261222-5">
+<style>[hidden]{display:none!important}.modal-fundo[hidden],.toast[hidden]{display:none!important;pointer-events:none!important}body{margin:0;background:#14061f;color:#faf5ff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}.boot-skeleton{min-height:72dvh;display:grid;place-items:center;padding:28px}.boot-cartao{width:min(520px,100%);text-align:center}.boot-logo{width:132px;aspect-ratio:4/3;object-fit:contain;background:#fff6e3;border:2px solid #e8b64c;border-radius:24px;padding:10px;box-sizing:border-box}.boot-cartao h1{font-size:clamp(2rem,9vw,3.4rem);line-height:1.05;margin:24px 0 10px}.boot-cartao p{color:#d8c6f2;line-height:1.6}.boot-linha{height:12px;border-radius:99px;margin:14px auto;background:linear-gradient(90deg,rgba(255,255,255,.08),rgba(246,212,136,.32),rgba(255,255,255,.08));background-size:200% 100%;animation:bootBrilho 1.25s linear infinite}.boot-linha.curta{width:58%}.boot-aviso{opacity:0;animation:bootAviso .5s ease 2.8s forwards;font-size:.94rem}@keyframes bootBrilho{to{background-position:-200% 0}}@keyframes bootAviso{to{opacity:1}}</style>
+<script>
+window.__AXJ_GOOGLE_CLIENT_ID__ = __AXJ_GOOGLE_CLIENT_ID_JSON__;
+window.__AXJ_GOOGLE_SCRIPT_PROMISE__ = new Promise(function(resolve, reject){
+  window.__AXJ_GOOGLE_SCRIPT_OK__ = resolve;
+  window.__AXJ_GOOGLE_SCRIPT_ERRO__ = reject;
+});
+</script>
+__AXJ_GOOGLE_PRELOAD__
+<link rel="stylesheet" href="/styles.css?v=__AXJ_ASSET_VERSION__">
 </head>
 <body>
 <a class="pular" href="#app">Pular para o conteúdo</a>
 <header class="topo" id="topo">
   <a class="marca" href="#inicio" data-nav="inicio" aria-label="AXJLearn — início">
-    <span class="medalhao"><img src="/assets/logo-axjlearn.jpg" alt=""></span>
+    <span class="medalhao"><img src="/assets/logo-axjlearn.jpg" alt="" fetchpriority="high"></span>
     <span class="marca-texto"><strong>AXJ<em>Learn</em></strong><small>Cursos Livres · AXIA</small></span>
   </a>
   <nav class="topo-links" aria-label="Conhecer o AXJLearn">
@@ -29,16 +37,27 @@
   </div>
 </header>
 
-<main id="app" aria-live="polite"></main>
+<main id="app" aria-live="polite">
+  <section class="boot-skeleton" aria-label="Carregando o AXJLearn">
+    <div class="boot-cartao">
+      <img class="boot-logo" src="/assets/logo-axjlearn.jpg" alt="Símbolo do AXJLearn">
+      <h1>Aprender não precisa parecer escola.</h1>
+      <p>A AXIA está preparando tua sala…</p>
+      <div class="boot-linha" aria-hidden="true"></div>
+      <div class="boot-linha curta" aria-hidden="true"></div>
+      <p class="boot-aviso">Se demorar um pouquinho, é o servidor gratuito acordando. Não precisa recarregar: a página abre sozinha.</p>
+    </div>
+  </section>
+</main>
 
-<nav class="menu" aria-label="Menu principal">
-  <button data-nav="inicio" class="ativo" type="button"><span aria-hidden="true">⌂</span>Início</button>
-  <button data-nav="explorar" type="button"><span aria-hidden="true">◎</span>Explorar</button>
-  <button data-nav="axia" type="button"><span aria-hidden="true">✦</span>AXIA</button>
-  <button data-nav="vida" type="button"><span aria-hidden="true">♥</span>Vida real</button>
-  <button data-nav="espaco" type="button"><span aria-hidden="true">◐</span>Espaço</button>
-  <button data-nav="comunidade" type="button"><span aria-hidden="true">◍</span>Grupos</button>
-  <button data-nav="conectar" type="button"><span aria-hidden="true">▣</span>Celular</button>
+<nav class="menu" aria-label="Menu principal" hidden>
+  <button data-nav="inicio" class="ativo" type="button"><span class="menu-icone" aria-hidden="true">⌂</span>Início</button>
+  <button data-nav="explorar" type="button"><span class="menu-icone" aria-hidden="true">◎</span>Explorar</button>
+  <button data-nav="axia" type="button"><span class="menu-icone" aria-hidden="true">✦</span>AXIA</button>
+  <button data-nav="vida" type="button"><span class="menu-icone" aria-hidden="true">♥</span>Vida real</button>
+  <button data-nav="espaco" type="button"><span class="menu-icone" aria-hidden="true">◐</span>Espaço</button>
+  <button data-nav="comunidade" type="button"><span class="menu-icone" aria-hidden="true">◍</span>Grupos</button>
+  <button data-nav="conectar" type="button"><span class="menu-icone" aria-hidden="true">▣</span>Celular</button>
 </nav>
 
 <div class="modal-fundo" id="modalFundo" hidden>
@@ -66,7 +85,7 @@
 <button class="axia-reabrir" id="axiaReabrir" type="button" hidden>✦ AXIA</button>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="/catalog.js?v=20261222-5"></script>
-<script src="/app.js?v=20261222-5"></script>
+<script defer src="/catalog.js?v=__AXJ_ASSET_VERSION__"></script>
+<script defer src="/app.js?v=__AXJ_ASSET_VERSION__"></script>
 </body>
 </html>

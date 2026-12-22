@@ -40,6 +40,14 @@ function check(nome, ok) { console.log((ok ? 'OK  ' : 'FALHOU  ') + nome); if (!
     check('endpoint Google recusa honesto sem Client ID (503)', r.status === 503 && /sendo ligado/.test(d.erro || ''));
     r = await fetch(BASE + '/'); const html = await r.text();
     check('página inicial abre', r.ok && html.includes('AXJLearn'));
+    check('esqueleto honesto de cold start na primeira resposta', html.includes('boot-skeleton') && html.includes('servidor gratuito acordando'));
+    check('sem Client ID não carrega script do Google à toa', !html.includes('accounts.google.com/gsi/client'));
+    r = await fetch(BASE + '/app.js?v=20261222-6', { headers:{ 'Accept-Encoding':'gzip' } });
+    const appComprimido = Buffer.from(await r.arrayBuffer());
+    check('asset versionado comprimido e imutável', r.headers.get('content-encoding') === 'gzip' && /immutable/.test(r.headers.get('cache-control') || '') && Number(r.headers.get('content-length') || 999999) < 30000);
+    r = await fetch(BASE + '/styles.css?v=20261222-6', { headers:{ 'Accept-Encoding':'br' } });
+    await r.arrayBuffer();
+    check('CSS aceita Brotli', r.headers.get('content-encoding') === 'br');
     r = await fetch(BASE + '/assets/logo-axjlearn.jpg');
     const logoBytes = Buffer.from(await r.arrayBuffer());
     const logoOriginal = fs.readFileSync(path.join(__dirname, '..', 'public', 'assets', 'logo-axjlearn.jpg'));
@@ -72,8 +80,8 @@ function check(nome, ok) { console.log((ok ? 'OK  ' : 'FALHOU  ') + nome); if (!
     check('site enxerga o progresso do Android', d.state && d.state.progress['guia:arroz'] === 'done');
 
     r = await fetch(BASE + '/'); const home = await r.text();
-    check('bolha flutuante da AXIA no site', home.includes('id="axiaBolha"') && home.includes('id="bolhaPainel"') && home.includes('20261222-5'));
-    const appJs = await (await fetch(BASE + '/app.js?v=20261222-5')).text();
+    check('bolha flutuante da AXIA no site', home.includes('id="axiaBolha"') && home.includes('id="bolhaPainel"') && home.includes('20261222-6'));
+    const appJs = await (await fetch(BASE + '/app.js?v=20261222-6')).text();
     check('fallback local não dá resposta na lata em curso', appJs.includes('não vou te dar a resposta na lata'));
     check('fallback cotidiano responde direto', appJs.includes('Arroz soltinho: 1 xícara'));
 
