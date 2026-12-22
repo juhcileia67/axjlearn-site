@@ -4,29 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AXJLearn Cursos Livres — aprende qualquer coisa, do teu jeito</title>
-<meta name="description" content="Cursos gratuitos, a professora virtual AXIA e a seção Mãe, como faz? para as coisas da vida real que ninguém te ensinou.">
+<meta name="description" content="A AXIA, tua professora particular, cria o curso no teu ritmo e te acompanha até dentro de outros aplicativos. Cursos livres gratuitos e a seção Mãe, como faz? para a vida real.">
+<meta name="theme-color" content="#160722">
 <link rel="icon" href="/assets/logo-axjlearn.jpg">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header class="topo">
-  <a class="marca" href="#inicio" data-nav="inicio">
-    <span class="medalhao"><img src="/assets/logo-axjlearn.jpg" alt="Símbolo do AXJLearn"></span>
-    <span class="marca-texto"><strong>AXJLearn</strong><small>Cursos Livres · tudo grátis</small></span>
+<a class="pular" href="#app">Pular para o conteúdo</a>
+<header class="topo" id="topo">
+  <a class="marca" href="#inicio" data-nav="inicio" aria-label="AXJLearn — início">
+    <span class="medalhao"><img src="/assets/logo-axjlearn.jpg" alt=""></span>
+    <span class="marca-texto"><strong>AXJ<em>Learn</em></strong><small>Cursos Livres · AXIA</small></span>
   </a>
-  <button class="conta-btn" id="contaBtn" type="button">Entrar</button>
+  <nav class="topo-links" aria-label="Conhecer o AXJLearn">
+    <a href="#axia" data-scroll="secao-axia">A AXIA</a>
+    <a href="#mae" data-scroll="secao-mae">Mãe, como faz?</a>
+    <a href="#bolha" data-scroll="secao-bolha">A bolha</a>
+    <a href="#cursos" data-scroll="secao-cursos">Cursos</a>
+  </nav>
+  <div class="topo-acoes">
+    <button class="conta-btn fantasma" id="contaBtn" type="button">Entrar</button>
+    <button class="conta-btn" id="criarBtn" type="button">Criar conta grátis</button>
+  </div>
 </header>
 
 <main id="app" aria-live="polite"></main>
 
 <nav class="menu" aria-label="Menu principal">
-  <button data-nav="inicio" class="ativo" type="button"><span>⌂</span>Início</button>
-  <button data-nav="explorar" type="button"><span>◎</span>Explorar</button>
-  <button data-nav="axia" type="button"><span>✦</span>AXIA</button>
-  <button data-nav="vida" type="button"><span>♥</span>Vida real</button>
-  <button data-nav="espaco" type="button"><span>◐</span>Espaço</button>
-  <button data-nav="comunidade" type="button"><span>◍</span>Grupos</button>
-  <button data-nav="conectar" type="button"><span>▣</span>Celular</button>
+  <button data-nav="inicio" class="ativo" type="button"><span aria-hidden="true">⌂</span>Início</button>
+  <button data-nav="explorar" type="button"><span aria-hidden="true">◎</span>Explorar</button>
+  <button data-nav="axia" type="button"><span aria-hidden="true">✦</span>AXIA</button>
+  <button data-nav="vida" type="button"><span aria-hidden="true">♥</span>Vida real</button>
+  <button data-nav="espaco" type="button"><span aria-hidden="true">◐</span>Espaço</button>
+  <button data-nav="comunidade" type="button"><span aria-hidden="true">◍</span>Grupos</button>
+  <button data-nav="conectar" type="button"><span aria-hidden="true">▣</span>Celular</button>
 </nav>
 
 <div class="modal-fundo" id="modalFundo" hidden>
