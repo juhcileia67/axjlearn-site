@@ -3,7 +3,7 @@ const C = window.AXJ_CATALOG;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let user = null, axiaLigada = false, view = 'inicio';
-const fromApp = new URLSearchParams(location.search).get('from') === 'app';
+let fromApp = new URLSearchParams(location.search).get('from') === 'app';
 if (fromApp) view = 'conectar';
 let googleClientId = null, googleConfigChecked = false, googleScriptPromise = null, googleInitialized = false;
 let state = loadLocal();
@@ -53,9 +53,25 @@ function toast(msg){
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; el.textContent = ''; }, 3600);
 }
+function continueOnSite(){
+  fromApp = false;
+  const url = new URL(location.href);
+  url.searchParams.delete('from');
+  history.replaceState(null, '', url.pathname + url.search + url.hash);
+  view = user ? 'inicio' : 'apresentacao';
+  closeModal();
+  render();
+}
 window.closeModal = closeModal;
-$('#modalFundo').addEventListener('click', e => { if (e.target.id === 'modalFundo') closeModal(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modalFundo').hidden) closeModal(); });
+window.continueOnSite = continueOnSite;
+$('#modalFundo').addEventListener('click', e => {
+  if (e.target.id !== 'modalFundo') return;
+  if ($('#continuarSite')) continueOnSite(); else closeModal();
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || $('#modalFundo').hidden) return;
+  if ($('#continuarSite')) continueOnSite(); else closeModal();
+});
 
 /* ---------- telas ---------- */
 const acento = nome => { let h = 0; for (const ch of String(nome)) h = (h * 31 + ch.charCodeAt(0)) % 5; return 'acento-' + h; };
@@ -592,7 +608,8 @@ async function showReturnToApp(pairing){
     try { p = await api('/api/pairing/create', { method:'POST', body:'{}' }); }
     catch (err) {
       modal(`<h2>Tu já estás dentro 💜</h2><p class="sub">${esc(err.message)}</p>
-      <div class="acoes"><button class="btn secundario" onclick="closeModal()">Fechar</button></div>`);
+      <div class="acoes"><button class="btn secundario" id="continuarSite" type="button">Continuar no site</button></div>`);
+      $('#continuarSite').onclick = continueOnSite;
       render(); return;
     }
   }
@@ -600,8 +617,9 @@ async function showReturnToApp(pairing){
   <p class="sub">Toca no botão pra voltar pro aplicativo já conectado. O código vale ${p.expiresInMinutes} minutos.</p>
   <div class="codigo">${esc(p.code)}</div>
   <div class="acoes"><a class="btn" href="${esc(p.deepLink)}">Voltar pro aplicativo</a>
-  <button class="btn secundario" onclick="closeModal()">Continuar no site</button></div>
+  <button class="btn secundario" id="continuarSite" type="button">Continuar no site</button></div>
   <p class="sub">Se o botão não abrir o aplicativo, digita o código lá em <strong>Conectar ao site</strong>.</p>`);
+  $('#continuarSite').onclick = continueOnSite;
   render();
 }
 function openAccount(modoInicial){
