@@ -313,6 +313,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=u
 function serveStatic(req, res, url) {
   let p = decodeURIComponent(url.pathname);
   if (p === '/') p = '/index.html';
+  if (p === '/privacidade' || p === '/privacidade/') p = '/privacidade.html';
   if (p === '/assets/logo-axjlearn.jpg') {
     return fs.readFile(path.join(PUBLIC_DIR, 'assets', 'logo-axjlearn.base64.txt'), 'utf8', (err, encoded) => {
       if (err) { res.writeHead(404); return res.end('Não achei.'); }

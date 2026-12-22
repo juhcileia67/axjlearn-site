@@ -73,3 +73,13 @@ input[type=text],input[type=email],input[type=password],textarea{width:100%;padd
 .divisor{display:flex;align-items:center;gap:12px;color:var(--suave);margin:16px 0 4px;font-size:.92rem}
 .divisor:before,.divisor:after{content:"";flex:1;border-top:1px solid rgba(205,185,236,.3)}
 a.btn{display:inline-block;text-decoration:none;text-align:center}
+.privacidade{max-width:860px}
+.privacidade h1{font-size:clamp(2rem,6vw,3.2rem);line-height:1.08;margin:16px 0 8px;background:linear-gradient(90deg,var(--dourado2),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent}
+.privacidade-cartao{margin:16px 0;padding:22px}
+.privacidade-cartao h2{margin-top:0}
+.privacidade-cartao p,.privacidade-cartao li{color:var(--suave);line-height:1.65}
+.privacidade-cartao p{margin:10px 0}
+.privacidade-cartao ul{margin:10px 0;padding-left:22px;display:grid;gap:8px}
+.privacidade-cartao strong{color:var(--texto)}
+.privacidade-cartao code{color:var(--dourado2)}
+.privacidade-voltar{text-decoration:none}

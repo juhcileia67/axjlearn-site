@@ -144,7 +144,7 @@ function titleOf(key){
   const item = (tipo === 'curso' ? C.courses : C.guides).find(x => x.id === id);
   return item ? item.title : key;
 }
-function footer(){ return `<p class="rodape-site">AXJLearn Cursos Livres · tudo gratuito, sem pagamento<br>Desenvolvido por AXJ Creative</p>`; }
+function footer(){ return `<p class="rodape-site">AXJLearn Cursos Livres · tudo gratuito, sem pagamento<br>Desenvolvido por AXJ Creative · <a href="/privacidade">Política de Privacidade</a></p>`; }
 
 function render(){
   $('#app').innerHTML = views[view]();
@@ -335,7 +335,8 @@ function openAccount(){
     if (fromApp) { showReturnToApp(null); return; }
     modal(`<h2>Minha conta</h2><p class="sub">${esc(user.name)}<br>${esc(user.email)}</p>
     <div class="acoes"><button class="btn" id="sair">Sair da conta</button>
-    <button class="btn secundario" onclick="document.querySelector('#modalFundo').hidden=true">Fechar</button></div>`);
+    <button class="btn secundario" onclick="document.querySelector('#modalFundo').hidden=true">Fechar</button></div>
+    <p class="sub" style="margin-top:14px"><a href="/privacidade">Política de Privacidade</a></p>`);
     $('#sair').onclick = async () => { await api('/api/auth/logout', { method:'POST', body:'{}' }).catch(()=>{}); user = null; updateContaBtn(); closeModal(); render(); };
     return;
   }
@@ -349,7 +350,8 @@ function openAccount(){
     <div id="contaErro"></div>
     <div class="acoes"><button class="btn" type="submit" data-modo="login">Entrar</button>
     <button class="btn secundario" type="submit" data-modo="register">Criar conta grátis</button></div>
-  </form>`);
+  </form>
+  <p class="sub" style="margin-top:14px">Ao entrar, tu concorda com a <a href="/privacidade">Política de Privacidade</a>.</p>`);
   initGoogleButton();
   let modo = 'login';
   document.querySelectorAll('#formConta [data-modo]').forEach(b => b.onclick = () => modo = b.dataset.modo);
