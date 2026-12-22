@@ -49,7 +49,9 @@ const ICONES = {
   lapis: '<path d="M16.8 4.2a2.4 2.4 0 0 1 3.4 3.4L8.5 19.3 4 20.5l1.2-4.5z"/>',
   grafico: '<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>',
   pasta: '<path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.5l2 2.5H19a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"/>',
-  estrela: '<path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>'
+  estrela: '<path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>',
+  calendario: '<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  ferramentas: '<path d="M4 8h10M18 8h2M4 16h4M12 16h8"/><circle cx="16" cy="8" r="2.2"/><circle cx="10" cy="16" r="2.2"/>'
 };
 const icone = (nome, cls) => `<svg class="icone ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ICONES.faisca}</svg>`;
 const iconeDaArea = nome => {
@@ -328,13 +330,14 @@ function contextoTexto(ctx) {
   if (ctx.modo === 'avaliacao') return 'Avaliação final · dicas sim, resposta pronta não';
   if (ctx.modo === 'guia') return 'Guia: ' + (ctx.guia || '') + ' · pergunta sem vergonha';
   if (ctx.modo === 'pratica') return 'Prática guiada · um passo de cada vez';
+  if (['estudo', 'estudos', 'trabalho'].includes(ctx.modo)) return 'Meus Estudos' + (ctx.disciplina ? ': ' + ctx.disciplina : '') + (ctx.material ? ' · ' + ctx.material : '') + ' · eu guio, não dou resposta pronta';
   return 'Conversa livre · pergunta do seu jeito';
 }
 /* Resposta local honesta, só quando a AXIA não está ligada no servidor.
    Mantém a regra: em curso, guia com perguntas; no dia a dia, direto. */
 function localAxiaReply(texto, ctx) {
   const t = String(texto || '').toLowerCase();
-  const emCurso = ctx && ['curso', 'avaliacao', 'guia', 'pratica'].includes(ctx.modo);
+  const emCurso = ctx && ['curso', 'avaliacao', 'guia', 'pratica', 'estudo', 'estudos', 'trabalho'].includes(ctx.modo);
   if (emCurso) {
     if (/(resposta|responde|faz pra mim|qual é|quanto dá|me dá)/.test(t))
       return 'Eu não vou te dar a resposta na lata, porque aí você não aprende de verdade. Vamos por partes: o que você já tentou até aqui? Me conta seu raciocínio, mesmo incompleto, que eu te dou a próxima dica.';
@@ -688,6 +691,12 @@ const views = {
     </section>
 
     <section class="secao revelar">
+      <div class="secao-cabeca"><div><span class="eyebrow"><i></i> Já estou estudando</span><h2>Modo Imersão — <em>Meus Estudos</em></h2></div></div>
+      <p class="sub" style="max-width:68ch">Já faz faculdade, escola, curso técnico ou qualquer formação? Cadastra instituição, disciplinas, grade, materiais, provas e trabalhos: a AXIA vira tua professora particular dentro da tua rotina — resumo, flashcards, simulado, revisão espaçada e cronograma, sem dar resposta pronta em avaliação.</p>
+      <div class="acoes"><button class="btn grande" data-conta="register">Começar grátis ${icone('seta')}</button></div>
+    </section>
+
+    <section class="secao revelar">
       <h2>Perguntas de quem chega</h2>
       <details class="faq"><summary>É grátis mesmo? Tem pagamento escondido?</summary><p>É grátis. Não tem curso pago, assinatura, checkout nem cobrança dentro do AXJLearn.</p></details>
       <details class="faq"><summary>Preciso baixar o aplicativo?</summary><p>Não. O site funciona sozinho no celular e no computador. O aplicativo Android entra como companheiro, com a bolha da AXIA sobre outros aplicativos — os dois ligados na mesma conta.</p></details>
@@ -742,6 +751,12 @@ const views = {
           <div class="acoes"><button class="btn escuro" data-guide="${proximoGuia.id}">Me ensina agora</button>
           <button class="btn secundario" data-nav="vida">Todos os guias</button></div>
         </article>` : ''}
+        <article class="continuar-card estudos-card">
+          <span class="area">Já estou estudando · Modo Imersão</span>
+          <h3>Meus Estudos</h3>
+          <p>Tua formação de verdade: disciplinas, grade, materiais, provas, trabalhos e prazos — com a AXIA acompanhando e sincronizando com o aplicativo.</p>
+          <div class="acoes"><button class="btn" data-nav="estudos">Abrir Meus Estudos</button></div>
+        </article>
         ${proximoCurso ? `<article class="continuar-card curso-card">
           <span class="area">${esc(proximoCurso.area)} · ${proximoCurso.lessons} aulas</span>
           <h3>${esc(proximoCurso.title)}</h3>
@@ -1277,10 +1292,11 @@ function render() {
   document.body.classList.toggle('sem-menu', !user);
   document.body.classList.toggle('logado', !!user);
   document.body.classList.toggle('deslogado', !user);
-  $$('#menuInferior button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view || (b.dataset.nav === 'mais' && ['espaco', 'biblioteca', 'certificados', 'comunidade', 'conectar', 'configuracoes'].includes(view))));
+  $$('#menuInferior button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view || (b.dataset.nav === 'mais' && ['espaco', 'biblioteca', 'certificados', 'comunidade', 'conectar', 'configuracoes', 'vida'].includes(view))));
   $$('#topoLinks button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view));
   if (view === 'curso' || view === 'aula') { const c = qualquerCurso(String(param || '').split('|')[0]); if (c) contextoAtual = contextoCurso(c, view === 'aula' ? 'aula atual' : ''); }
   else if (view === 'guia') { const g = C.guides.find(x => x.id === param); if (g) contextoAtual = { modo: 'guia', tela: 'guia', guia: g.title }; }
+  else if (view === 'estudos') contextoAtual = { modo: 'estudo', tela: 'estudos' };
   else if (!['axia'].includes(view)) contextoAtual = { modo: 'cotidiano', tela: view };
   bindView();
   atualizarBolha();
@@ -1298,6 +1314,8 @@ function abrirMais() {
     <span class="folha-icone">${icone(ic)}</span><span>${titulo}<small>${sub}</small></span>${icone('seta', 'seta')}</button>`;
   modal(`<h2 style="margin-top:0">Mais do AXJLearn</h2>
     <div class="folha-itens">
+      ${item('estudos', 'calendario', 'Meus Estudos', 'Já estou estudando: formação, disciplinas, materiais e prazos')}
+      ${item('vida', 'coracao', 'Vida real', 'Mãe, como faz? — guias do dia a dia')}
       ${item('espaco', 'usuario', 'Meu espaço', 'Progresso, mapa, anotações e projetos')}
       ${item('biblioteca', 'livro', 'Biblioteca', 'Cursos, guias e materiais salvos')}
       ${item('certificados', 'premio', 'Certificados', 'Só com aprendizagem demonstrada')}
@@ -1625,6 +1643,7 @@ function bindView() {
   const cs = $('#configSair');
   if (cs) cs.onclick = sairDaConta;
 
+  if (view === 'estudos' && typeof bindEstudos === 'function') bindEstudos();
   if (view === 'apresentacao') initGoogleButton();
   const revelar = $$('.revelar');
   if ('IntersectionObserver' in window && revelar.length) {
@@ -1691,7 +1710,10 @@ function initBolha() {
   const wrap = $('#axiaBolha'), painel = $('#bolhaPainel'), botao = $('#bolhaBotao');
   if (!wrap || wrap.dataset.pronta) return;
   wrap.dataset.pronta = '1';
-  $('#bolhaExpandir').innerHTML = icone('expandir');
+  const ferramentasBtn = $('#bolhaFerramentas');
+  if (ferramentasBtn) ferramentasBtn.innerHTML = icone('ferramentas');
+  const micBtn = $('#bolhaMicrofone');
+  if (micBtn) { micBtn.innerHTML = icone('microfone'); ligarMicrofone(micBtn, $('#bolhaInput')); }
   $('#bolhaMinimizar').innerHTML = icone('minimizar');
   $('#bolhaFechar').innerHTML = icone('fechar');
   $('#bolhaAnexar').innerHTML = icone('clipe');
@@ -1716,7 +1738,30 @@ function initBolha() {
     painel.hidden = true; wrap.hidden = true; wrap.dataset.fechada = '1';
     $('#axiaReabrir').hidden = !user;
   };
-  $('#bolhaExpandir').onclick = () => { painel.hidden = true; go('axia'); };
+  const menuFerramentas = $('#bolhaMenu');
+  if (ferramentasBtn && menuFerramentas) {
+    ferramentasBtn.onclick = () => {
+      menuFerramentas.hidden = !menuFerramentas.hidden;
+      ferramentasBtn.setAttribute('aria-expanded', String(!menuFerramentas.hidden));
+    };
+    menuFerramentas.querySelectorAll('[data-bolha-ferramenta]').forEach(b => b.onclick = () => {
+      menuFerramentas.hidden = true;
+      ferramentasBtn.setAttribute('aria-expanded', 'false');
+      const acao = b.dataset.bolhaFerramenta;
+      if (acao === 'estudos') { painel.hidden = true; go('estudos'); }
+      else if (acao === 'materiais') { painel.hidden = true; if (typeof estudosTab !== 'undefined') estudosTab = 'materiais'; go('estudos'); }
+      else if (acao === 'planejamento') { painel.hidden = true; if (typeof estudosTab !== 'undefined') estudosTab = 'planejamento'; go('estudos'); }
+      else if (acao === 'completa') { painel.hidden = true; go('axia'); }
+      else if (acao === 'ouvir') {
+        const ultima = [...bolhaMsgs].reverse().find(m => m.role === 'assistant');
+        ouvirTexto(ultima ? ultima.content : '');
+      } else if (acao === 'limpar') {
+        bolhaMsgs = [];
+        try { localStorage.removeItem('axjlearn-bolha'); } catch {}
+        renderBolhaMsgs();
+      }
+    });
+  }
   $('#axiaReabrir').onclick = () => abrirBolha();
   $('#bolhaAnexar').onclick = () => pedirAnexo('bolha');
   $('#bolhaForm').onsubmit = async e => {
@@ -1847,7 +1892,8 @@ async function handleGoogleCredential(response) {
 }
 async function afterLogin(d) {
   await pullSync();
-  await Promise.all([carregarConversas(), carregarMemoria()]);
+  await Promise.all([carregarConversas(), carregarMemoria(),
+    typeof carregarEstudos === 'function' ? carregarEstudos() : Promise.resolve()]);
   if (state.prefs.theme) aplicarTema(state.prefs.theme, false);
   updateContaBtn();
   if (fromApp) { await showReturnToApp(d && d.pairing); return; }
@@ -1965,7 +2011,8 @@ const bootTimer = setTimeout(() => {
     user = me.user; axiaLigada = !!me.axiaLigada; googleLigado = !!me.googleLigado;
     if (user) {
       await pullSync();
-      await Promise.all([carregarConversas(), carregarMemoria()]);
+      await Promise.all([carregarConversas(), carregarMemoria(),
+        typeof carregarEstudos === 'function' ? carregarEstudos() : Promise.resolve()]);
       if (state.prefs.theme) aplicarTema(state.prefs.theme, false);
     }
   } catch {}

@@ -15,6 +15,19 @@ e os guias concluídos sincronizam entre os dois depois do pareamento por códig
 - **Vida real / “Mãe, como faz?”**: 24 guias pesquisáveis do dia a dia (arroz, lavar
   calcinha/cueca, identidade, banco, Pix…), com passo a passo marcável, ouvir em voz
   alta, cuidados e erros comuns.
+- **Já estou estudando / Modo Imersão — Meus Estudos**: espaço próprio pra quem
+  já estuda em qualquer instituição/modalidade (várias formações ao mesmo
+  tempo): instituição, curso, período, disciplinas, professores, grade,
+  horários, provas, trabalhos, prazos, notas e metas; biblioteca de materiais
+  com arquivo real (foto de livro/quadro/caderno, PDF/apostila, slides,
+  documentos, gravação autorizada, vídeo/link, exercícios, avaliações
+  anteriores, livro digital, material do professor — exemplos, nunca lista
+  fechada); AXIA acadêmica (aula, resumo, mapa mental, flashcards, diagrama
+  SVG, questionário, simulado, exercício, revisão espaçada, debate, voz pelo
+  navegador); trabalhos/projetos/TCC com orientação sem fazer pela pessoa e
+  fontes por links de busca acadêmica; calendário, cronograma automático,
+  lembretes na plataforma, calculadora de médias, radar de dificuldades e
+  evolução por disciplina. Sincroniza com o Android na mesma conta.
 - **Meu Espaço**: XP, mapa do que já aprendeu, anotações e certificado.
 - **Comunidade**: grupos de estudo e mural.
 - **Conectar o aplicativo Android**: gera código de 6 números para digitar no app.
@@ -55,6 +68,8 @@ e os guias concluídos sincronizam entre os dois depois do pareamento por códig
 | `AXIA_BASE_URL` | Endereço do provedor (opcional) | Só se não for o padrão compatível com OpenAI (`https://api.openai.com/v1`); pode deixar vazio |
 | `AXIA_TIMEOUT_MS` | Timeout da chamada ao provedor (opcional) | Padrão `30000` |
 | `AXIA_RATE_LIMIT_PER_10MIN` | Limite de chamadas da AXIA por conta/IP em 10 min (opcional) | Padrão `60` |
+| `STUDIES_MAX_FILE_MB` | Limite por arquivo de material em Meus Estudos (opcional) | Padrão `10` |
+| `STUDIES_USER_QUOTA_MB` | Cota de arquivos por conta em Meus Estudos (opcional) | Padrão `60` |
 | `DATABASE_URL` | PostgreSQL futuro (persistência definitiva) | Ainda não ativa a troca do banco sozinha — ver seção Persistência |
 
 Sem `AXIA_API_KEY` + `AXIA_MODEL`, o site abre e funciona inteiro e a AXIA
@@ -101,7 +116,7 @@ site gera o código de pareamento e mostra **“Voltar pro aplicativo”**
 - **Google rápido e cache sem mistura**: o Client ID público já vai embutido na página,
   o script do Google carrega em paralelo com preconnect/preload, o botão nasce como
   esqueleto premium e as chaves JWKS aquecem na subida do servidor. HTML revalida;
-  JS/CSS versionados (`ASSET_VERSION` em `server.js`, hoje `20261222-6`) são imutáveis
+  JS/CSS versionados (`ASSET_VERSION` em `server.js`, hoje `20261222-8`) são imutáveis
   e comprimidos com Brotli/gzip. A cada publicação com JS/CSS novos, suba a versão.
 
 ## Ligação com o aplicativo Android
@@ -120,7 +135,7 @@ site gera o código de pareamento e mostra **“Voltar pro aplicativo”**
 
 ```bash
 npm start        # abre em http://localhost:3000
-npm test         # suíte completa: provedor mock (chat/visão/stream/plano), fallback sem chave, sync/conversas/memória, certificado, Google, migração
+npm test         # suíte completa: provedor mock, fallback sem chave, sync/conversas/memória, certificado, Google, migração, Meus Estudos (CRUD/materiais/planejamento/AXIA) + DOM das abas
 ```
 
 Não precisa instalar nada além do Node 18+: o servidor não tem dependências.
@@ -129,9 +144,11 @@ Não precisa instalar nada além do Node 18+: o servidor não tem dependências.
 
 ```
 server.js            servidor + API (contas, Google, pareamento, sync, conversas, memória, AXIA multimodal)
+src/studies.js       Meus Estudos: CRUD, materiais/arquivos, planejamento, AXIA acadêmica
 public/index.html    página do site
 public/styles.css    identidade visual
 public/app.js        telas e comportamento
+public/estudos.js    área Meus Estudos (Modo Imersão)
 public/catalog.js    cursos, guias “Mãe, como faz?” e grupos
 public/assets/logo-axjlearn.jpg   logo oficial, arquivo exato enviado
 render.yaml          receita de publicação no Render
@@ -216,13 +233,143 @@ direto. Exemplos citados são exemplos, nunca lista fechada.
   avaliação (perguntas 70 + desafio 30, domínio mínimo 70); o cliente não
   forja aprovação mandando estado pronto.
 
+### Meus Estudos / Modo Imersão (site e Android, mesma conta)
+
+Autenticação igual ao resto: cookie de sessão **ou** `Authorization: Bearer
+<token do aparelho>`. Tudo é por conta; item de outra conta é 404. Schema v3
+acrescenta `studies` por conta sem tocar em contas/dados existentes.
+Exemplos de `type`/`kind`/`level` são exemplos: os campos aceitam texto livre.
+
+Modelo `studies`: `{settings, formations[], subjects[], events[], grades[],
+materials[], projects[], reviews[], mastery[], artifacts[], goals[],
+sessions[], deleted[] (tombstones), updatedAt, limits}`.
+
+- `formations`: `id, institution, course, level, period, year, shift,
+  startDate, endDate, goals[], notes, archived, createdAt, updatedAt` — várias
+  simultâneas (faculdade, escola, técnico, pós, livre…).
+- `subjects`: `id, formationId, name, teacher, code, room,
+  schedule[{weekday 0=dom..6=sáb, start "HH:MM", end, room}], goals[], notes,
+  grading{scale, passing, note}, archived`.
+- `events`: `id, formationId, subjectId, type (prova/trabalho/atividade/
+  aula/prazo/…), title, description, dueAt, startAt, endAt, priority
+  (baixa|media|alta|urgente), status (pendente|fazendo|feito|entregue|
+  cancelado), weight, score, maxScore, remindAt, reminderMinutes, notes`.
+  Datas em milissegundos desde epoch (aceita ISO na entrada).
+- `grades`: `id, formationId, subjectId, eventId, title, score, maxScore,
+  weight, date, notes`.
+- `materials`: `id, formationId, subjectId, kind, title, description, source,
+  author, url, tags[], authorized, extractedText (até 60 mil caracteres),
+  textState, storageState (arquivo-guardado|link|texto|metadados), limitation,
+  mime, size, originalName, file{stored,size,mime,ext,sha256}|null, fileUrl`.
+- `projects`: `id, formationId, subjectId, type (trabalho/projeto/TCC/…),
+  title, brief (enunciado), deadline, status, structure[{id,title,notes,done}],
+  sources[{title,url,notes,accessedAt}], draft, notes`.
+- `reviews`: `id, formationId, subjectId, materialId, topic, dueAt,
+  intervalDays, ease, repetitions, lastResult, lastAt, status`.
+- `mastery`: `id, formationId, subjectId, topic, status
+  (dominado|revisar|nao-compreendeu|em-progresso), confidence, notes`.
+- `artifacts`: `id, formationId, subjectId, materialId, projectId, kind,
+  title, provider (axia|fallback-local), limitation,
+  content{text, items[], flashcards[{front,back}],
+  questions[{prompt,hint,options[]}] (nunca gabarito), nodes[{label,children[]}],
+  edges[{from,to,label}], links[{label,url}], svg}`.
+- `goals`: `id, formationId, subjectId, title, scope
+  (diaria|semanal|mensal|semestre), targetMinutes, doneMinutes, dueAt, done`.
+- `sessions`: `id, formationId, subjectId, eventId, reviewId, title, startAt,
+  endAt, minutes, kind, auto, status (planejada|feita|pulada), rationale`.
+- `settings`: `{dailyMinutes, weeklyGoalMinutes, gradeScale, passingGrade,
+  availability[{weekday,start,end}], updatedAt}`.
+
+Endpoints:
+
+- `GET /api/studies` → `{ok, studies, serverTime}` (com `limits` honestos).
+- `PUT /api/studies` `{studies}` → merge de sincronização: união por
+  `id`/`updatedAt`, campo ausente nunca apaga, versão antiga perde no
+  conflito mas item novo entra, `deleted[]` (tombstones) apaga sem
+  ressuscitar em sync velho. O binário de material **não** viaja no merge:
+  se o servidor ainda não tem o arquivo, fica metadados+texto com
+  `limitation` dizendo isso (reenviar pelo endpoint de material).
+- CRUD por coleção: `GET|POST /api/studies/:collection`,
+  `GET|PUT|PATCH|DELETE /api/studies/:collection/:id`, com
+  `:collection` em `formations|subjects|events|grades|materials|projects|
+  reviews|mastery|artifacts|goals|sessions`. POST com `id` conhecido é
+  upsert. GET de coleção aceita `?subjectId=&formationId=`. Limites de
+  quantidade por conta e rate limit de escrita (600/10 min; upload 60/10 min).
+- Materiais com arquivo: `POST /api/studies/materials` com
+  `file:{name, mime, dataUrl}` (base64). Aceitos: PDF, PNG/JPG/WebP/GIF,
+  TXT/MD/CSV/JSON, DOCX/PPTX/XLSX, MP3/M4A/WAV/OGG, MP4/WebM — conferidos
+  também pelo conteúdo (magic bytes). Limites: `STUDIES_MAX_FILE_MB`
+  (padrão 10 MB/arquivo) e `STUDIES_USER_QUOTA_MB` (padrão 60 MB/conta);
+  acima disso é 413 honesto pedindo link/metadados ou versão menor. Tipo
+  fora da lista é 415. Gravação de aula exige `authorized:true`. O arquivo
+  fica em `DATA_DIR/uploads/<conta>/` e baixa em
+  `GET /api/studies/materials/:id/file` (cookie ou Bearer; 404 pra outra
+  conta, 410 se o plano gratuito limpou o arquivo — metadados/texto ficam).
+  Texto é extraído no servidor de TXT/MD/CSV/JSON, PDF (streams de texto) e
+  DOCX/PPTX/XLSX (XML interno), guardado até 60 mil caracteres; foto/áudio/
+  vídeo/PDF escaneado ficam `textState:"sem-texto"` com `limitation` clara —
+  sem IA ninguém finge que leu. Sem arquivo: `url` (link), `extractedText`
+  colado ou só metadados, com `storageState` correspondente.
+- `GET /api/studies/search?q=&subjectId=&formationId=&kind=` → materiais
+  (título/etiquetas/texto extraído), disciplinas, projetos e eventos.
+- `GET /api/studies/dashboard` → `{dashboard:{indicators, reminders
+  (lembretes na plataforma), overdue, upcoming, priorities, perSubject
+  (média, domínio, dificuldade, evolução), difficultyRadar, calendar
+  (eventos+sessões+aulas da grade, 30 dias), goals, settings, learningMap}}`.
+- `POST /api/studies/plan` `{horizonDays?, dailyMinutes?, availability?,
+  settings?}` → cronograma automático salvo em `sessions`: reorganiza por
+  prazos/provas, revisões espaçadas, tópicos não compreendidos, médias
+  baixas e disponibilidade (padrão honesto 19:00–21:00 se não configurar),
+  respeitando minutos/dia e sem sobrepor sessões existentes. Sessões
+  automáticas futuras substituídas viram tombstone.
+- `PUT /api/studies/settings` `{settings}`; `POST
+  /api/studies/grades/calculate` `{scale, target, remainingWeight|totalWeight,
+  grades[{score,maxScore,weight}]}` → média atual, média necessária no que
+  falta e se é viável.
+- `POST /api/studies/mastery/mark` `{subjectId, topic, status}` (upsert por
+  disciplina+tópico); `POST /api/studies/reviews/:id/result`
+  `{result:"lembrei"|"quase"|"esqueci"}` → próximo intervalo/dueAt
+  (repetição espaçada).
+- `POST /api/studies/axia` `{action, subjectId?, materialId?, projectId?,
+  prompt?, topic?, text?, save?}` com `action` em `interpretar|aula|resumo|
+  mapa|flashcards|diagrama|questionario|simulado|exercicio|revisao|debate|
+  trabalho|fontes` → `{ok, action, artifact, saved, provider, limitation?,
+  reviewsCreated}`. Com `AXIA_API_KEY`+`AXIA_MODEL`: interpretação real do
+  material (foto vai como `image_url` quando guardada), JSON estruturado
+  validado, SVG de mapa/diagrama montado no servidor a partir dos nós
+  (nunca SVG cru do provedor). Sem chave: organização/extração local do
+  texto guardado (resumo extrativo, flashcards de definições/lacunas, mapa
+  da estrutura, questões sem gabarito, revisão que cria itens espaçados),
+  sempre `provider:"fallback-local"` + `limitation` dizendo o que falta —
+  sem texto legível, admite que não leu. Regra: em exercício/simulado/
+  questionário/trabalho a AXIA guia sem resposta pronta e não escreve o
+  trabalho pela pessoa; `questions` nunca carregam gabarito (o servidor
+  remove qualquer campo de resposta). `fontes` devolve só links de busca
+  verificáveis (Google Acadêmico, Google Livros, SciELO, CAPES, BDTD, DOAJ)
+  — citação inventada, nunca. Voz é TTS do navegador/aparelho sobre o texto
+  do artefato/material.
+- Sincronização geral: `GET|PUT /api/sync` e `/api/state` também carregam
+  `studies` (merge igual ao `PUT /api/studies`), pra o Android baixar/subir
+  tudo na mesma conta. Chat com `context:{mode:"estudo", subjectTitle,
+  materialTitle}` vale como curso: guia sem resposta na lata; conversa
+  cotidiana segue direta. Certificado continua só demonstrando.
+- Bolha do site: cabeçalho compacto, conversa maior, rodapé
+  anexo/campo/microfone/enviar e menu de ferramentas com Meus Estudos,
+  materiais, planejamento, conversa completa, ouvir e limpar — sem botões
+  duplicados e sem emoji como ícone.
+
+
 ## Persistência
 
-Hoje: arquivo JSON (`data/axjlearn-db.json`) com **escrita atômica**
+Hoje: arquivo JSON (`data/axjlearn-db.json`, schema v3) com **escrita atômica**
 (arquivo temporário + rename), **backup** `axjlearn-db.json.bak` a cada
 salvamento (recuperação automática se o principal estiver ilegível) e
-**migração de schema versionada** (v1 → v2 só acrescenta campos e preserva
-contas e campos desconhecidos). No plano free do Render o arquivo ainda pode
+**migração de schema versionada** (v1 → v2 → v3 só acrescenta campos e
+preserva contas e campos desconhecidos; v3 acrescenta Meus Estudos).
+Arquivos de materiais ficam em `data/uploads/<conta>/` com os limites acima;
+no plano free eles têm a mesma fragilidade do banco em arquivo (podem sumir
+num reinício/deploy — o endpoint avisa 410 e metadados/texto extraído
+continuam). No plano free do Render o arquivo ainda pode
 sumir num reinício/deploy — serve para testar e mostrar, sem prometer o que
 não existe.
 

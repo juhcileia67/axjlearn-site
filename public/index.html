@@ -37,7 +37,7 @@ window.__AXJ_GOOGLE_SCRIPT_PROMISE__ = new Promise(function(resolve, reject){
 });
 </script>
 __AXJ_GOOGLE_PRELOAD__
-<link rel="stylesheet" href="/styles.css?v=20261222-7">
+<link rel="stylesheet" href="/styles.css?v=__AXJ_ASSET_VERSION__">
 </head>
 <body>
 <a class="pular" href="#app">Pular para o conteúdo</a>
@@ -50,6 +50,7 @@ __AXJ_GOOGLE_PRELOAD__
     <button type="button" data-nav="inicio">Início</button>
     <button type="button" data-nav="explorar">Explorar</button>
     <button type="button" data-nav="axia">AXIA</button>
+    <button type="button" data-nav="estudos">Meus estudos</button>
     <button type="button" data-nav="vida">Vida real</button>
     <button type="button" data-nav="comunidade">Comunidades</button>
     <button type="button" data-nav="espaco">Meu espaço</button>
@@ -79,7 +80,7 @@ __AXJ_GOOGLE_PRELOAD__
   <button data-nav="inicio" class="ativo" type="button"><span class="menu-icone" data-icone="casa" aria-hidden="true"></span>Início</button>
   <button data-nav="explorar" type="button"><span class="menu-icone" data-icone="bussola" aria-hidden="true"></span>Explorar</button>
   <button data-nav="axia" class="menu-axia" type="button"><span class="menu-icone" data-icone="faisca" aria-hidden="true"></span>AXIA</button>
-  <button data-nav="vida" type="button"><span class="menu-icone" data-icone="coracao" aria-hidden="true"></span>Vida real</button>
+  <button data-nav="estudos" type="button"><span class="menu-icone" data-icone="calendario" aria-hidden="true"></span>Estudos</button>
   <button data-nav="mais" type="button"><span class="menu-icone" data-icone="grade" aria-hidden="true"></span>Mais</button>
 </nav>
 
@@ -92,16 +93,25 @@ __AXJ_GOOGLE_PRELOAD__
     <header class="bolha-cabeca">
       <span class="placa-logo mini"><img src="/assets/logo-axjlearn.jpg" alt=""></span>
       <span class="bolha-titulo"><strong>AXIA</strong><small id="bolhaContexto">Conversa livre</small></span>
-      <button type="button" class="icone-btn pequeno" id="bolhaExpandir" aria-label="Abrir conversa completa"></button>
+      <button type="button" class="icone-btn pequeno" id="bolhaFerramentas" aria-label="Ferramentas da AXIA" aria-expanded="false"></button>
       <button type="button" class="icone-btn pequeno" id="bolhaMinimizar" aria-label="Minimizar conversa"></button>
       <button type="button" class="icone-btn pequeno" id="bolhaFechar" aria-label="Fechar bolha"></button>
     </header>
+    <nav class="bolha-menu" id="bolhaMenu" aria-label="Ferramentas da AXIA" hidden>
+      <button type="button" data-bolha-ferramenta="estudos">Meus Estudos</button>
+      <button type="button" data-bolha-ferramenta="materiais">Meus materiais</button>
+      <button type="button" data-bolha-ferramenta="planejamento">Planejamento e prazos</button>
+      <button type="button" data-bolha-ferramenta="completa">Conversa completa</button>
+      <button type="button" data-bolha-ferramenta="ouvir">Ouvir última resposta</button>
+      <button type="button" data-bolha-ferramenta="limpar">Limpar esta conversa</button>
+    </nav>
     <div class="bolha-msgs" id="bolhaMsgs" aria-live="polite"></div>
     <div class="anexos-previa" id="bolhaAnexos" hidden></div>
     <form class="bolha-form" id="bolhaForm">
       <button type="button" class="icone-btn" id="bolhaAnexar" aria-label="Anexar imagem ou documento"></button>
       <label class="sr" for="bolhaInput">Pergunta pra AXIA</label>
       <textarea id="bolhaInput" rows="1" placeholder="Pergunta do seu jeito…"></textarea>
+      <button type="button" class="icone-btn" id="bolhaMicrofone" aria-label="Falar em vez de escrever"></button>
       <button class="btn btn-enviar" type="submit" aria-label="Enviar mensagem"></button>
     </form>
   </section>
@@ -113,7 +123,8 @@ __AXJ_GOOGLE_PRELOAD__
 <input type="file" id="anexoInput" accept="image/*,.txt,.md,.csv,.json,.pdf,.doc,.docx" multiple hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script defer src="/catalog.js?v=20261222-7"></script>
-<script defer src="/app.js?v=20261222-7"></script>
+<script defer src="/catalog.js?v=__AXJ_ASSET_VERSION__"></script>
+<script defer src="/app.js?v=__AXJ_ASSET_VERSION__"></script>
+<script defer src="/estudos.js?v=__AXJ_ASSET_VERSION__"></script>
 </body>
 </html>

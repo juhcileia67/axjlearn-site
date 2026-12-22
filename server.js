@@ -21,8 +21,16 @@ const AXIA_BASE_URL = String(process.env.AXIA_BASE_URL || 'https://api.openai.co
 const AXIA_TIMEOUT_MS = Math.min(120000, Math.max(1000, Number(process.env.AXIA_TIMEOUT_MS) || 30000));
 const AXIA_RATE_LIMIT = Math.min(1000, Math.max(1, Number(process.env.AXIA_RATE_LIMIT_PER_10MIN) || 60));
 const DATABASE_URL_CONFIGURED = Boolean(String(process.env.DATABASE_URL || '').trim());
-const SCHEMA_VERSION = 2;
-const ASSET_VERSION = '20261222-7';
+const SCHEMA_VERSION = 3;
+const ASSET_VERSION = '20261222-8';
+const { createStudies } = require('./src/studies');
+/* Meus Estudos (Modo Imersão): módulo próprio; dependências por função para
+   não duplicar AXIA/conta. clean/saveDb são resolvidos na chamada. */
+const studiesApi = createStudies({
+  clean: (...a) => clean(...a), dataDir: DATA_DIR, saveDb: () => saveDb(),
+  axiaConfigured, axiaLimitation, axiaProviderChat, axiaSystemMessages, parseJsonObject,
+  axiaRateLimit: AXIA_RATE_LIMIT,
+});
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 if (!process.env.SESSION_SECRET) console.warn('[AXJLearn] SESSION_SECRET não definida: sessões caem a cada reinício. Cadastre no Render.');
 
@@ -30,7 +38,8 @@ const emptyState = () => ({ profile: {}, preferences: {}, progress: {}, saved: [
 
 /* ---------- banco em arquivo JSON: migração + escrita atômica + backup ----------
    Schema v1 (sem campo): {users,sessions,pairingCodes,devices}, state parcial.
-   Schema v2: state completo, conversations e memory por conta. A migração só
+   Schema v2: state completo, conversations e memory por conta.
+   Schema v3: + studies (Meus Estudos/Modo Imersão) por conta. A migração só
    ACRESCENTA o que falta e preserva contas/campos desconhecidos: nada some.
    Caminho definitivo (documentado no README): PostgreSQL via DATABASE_URL;
    enquanto ela não existir, o JSON atômico abaixo é a fonte da verdade e o
@@ -49,6 +58,7 @@ function migrateDb(raw) {
     if (!u.memory || typeof u.memory !== 'object') u.memory = { enabled: false, items: [], updatedAt: null };
     if (!Array.isArray(u.memory.items)) u.memory.items = [];
     u.memory.enabled = u.memory.enabled === true;
+    studiesApi.ensureStudies(u); // v3: acrescenta Meus Estudos sem tocar no resto
   }
   out.schemaVersion = SCHEMA_VERSION;
   return out;
@@ -518,7 +528,7 @@ function axiaStatus() {
 function axiaContexto(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
   const modoRaw = clean(c.mode || c.modo, 40).toLowerCase();
-  const emCurso = ['curso', 'course', 'avaliacao', 'avaliação', 'guia', 'aula', 'exercicio', 'exercício'].includes(modoRaw);
+  const emCurso = ['curso', 'course', 'avaliacao', 'avaliação', 'guia', 'aula', 'exercicio', 'exercício', 'estudo', 'estudos', 'imersao', 'imersão', 'meus-estudos', 'trabalho', 'tcc'].includes(modoRaw);
   return {
     mode: emCurso ? 'curso' : 'conversa',
     modo: emCurso ? 'curso' : 'cotidiano',
@@ -527,6 +537,8 @@ function axiaContexto(raw) {
     goal: clean(c.goal || c.objetivo, 300),
     tela: clean(c.tela || c.screen, 80),
     activity: clean(c.activity || c.atividade, 200),
+    subjectTitle: clean(c.subjectTitle || c.disciplina, 160),
+    materialTitle: clean(c.materialTitle || c.material, 200),
     step: clean(c.step || c.passo, 300),
   };
 }
@@ -544,6 +556,8 @@ function axiaSystemMessages(contexto, user) {
         (contexto.courseTitle ? ' “' + contexto.courseTitle + '”' : '') +
         (contexto.lessonTitle ? ', aula/parte: ' + contexto.lessonTitle : '') +
         (contexto.goal ? ', objetivo: ' + contexto.goal : '') +
+        (contexto.subjectTitle ? ', disciplina: ' + contexto.subjectTitle : '') +
+        (contexto.materialTitle ? ', material: ' + contexto.materialTitle : '') +
         (contexto.tela ? ', tela: ' + contexto.tela : '') +
         '. Vale a regra de não dar resposta na lata: guie com perguntas e dicas.',
   });
@@ -872,6 +886,7 @@ async function api(req, res, url) {
     axiaLigada: axiaConfigured(), googleLigado: Boolean(GOOGLE_CLIENT_ID),
     axia: axiaStatus(),
     google: { configured: Boolean(GOOGLE_CLIENT_ID) },
+    studies: { area: 'Já estou estudando / Modo Imersão — Meus Estudos', limits: studiesApi.publicLimits() },
     persistence: {
       type: 'json-file', schemaVersion: SCHEMA_VERSION, atomicWrite: true, backup: true,
       databaseUrlConfigured: DATABASE_URL_CONFIGURED,
@@ -887,7 +902,7 @@ async function api(req, res, url) {
     const name = clean(b.name, 80), email = clean(b.email, 160).toLowerCase(), password = String(b.password || '');
     if (!name || !emailOk(email) || password.length < 8) return sendJson(req, res, 400, { erro: 'Confere nome, e-mail e senha (mínimo 8 caracteres).' });
     if (db.users.some(u => u.email === email)) return sendJson(req, res, 409, { erro: 'Esse e-mail já tem conta. Tenta entrar.' });
-    const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null } };
+    const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies() };
     db.users.push(user);
     const t = startSession(user);
     saveDb();
@@ -925,7 +940,7 @@ async function api(req, res, url) {
         user.googleSub = perfil.sub;
         if (!user.name && perfil.name) user.name = perfil.name;
       } else {
-        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null } };
+        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies() };
         db.users.push(user);
       }
     }
@@ -950,7 +965,7 @@ async function api(req, res, url) {
   /* estado do aluno (site e Android, mesma conta) */
   if (route === '/api/state' && req.method === 'GET') {
     const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
-    return sendJson(req, res, 200, { state: u.state || emptyState(), conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u) });
+    return sendJson(req, res, 200, { state: u.state || emptyState(), conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u) });
   }
   if (route === '/api/state' && req.method === 'PUT') {
     const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
@@ -959,8 +974,9 @@ async function api(req, res, url) {
     if (b.memory !== undefined && !applyMemory(u, b.memory)) return sendJson(req, res, 400, { erro: 'Memória inválida (máximo 100 itens de 500 caracteres).' });
     mergeClientState(u, b.state);
     if (Array.isArray(b.conversations)) mergeConversations(u, b.conversations);
+    if (b.studies || (b.state && b.state.studies)) studiesApi.mergeStudies(u, b.studies || b.state.studies);
     saveDb();
-    return sendJson(req, res, 200, { ok: true, updatedAt: u.state.updatedAt, state: u.state, conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u) });
+    return sendJson(req, res, 200, { ok: true, updatedAt: u.state.updatedAt, state: u.state, conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u) });
   }
 
   /* pareamento site <-> Android */
@@ -998,7 +1014,7 @@ async function api(req, res, url) {
     return sendJson(req, res, 200, {
       ok: true, user: publicUser(u), state: u.state || emptyState(),
       conversations: (u.conversations || []).map(publicConversation),
-      memory: publicMemory(u), serverTime: Date.now(),
+      memory: publicMemory(u), studies: studiesApi.publicStudies(u), serverTime: Date.now(),
     });
   }
   if (route === '/api/sync' && req.method === 'PUT') {
@@ -1008,16 +1024,18 @@ async function api(req, res, url) {
     // Aceita {state,...} e também os campos soltos no corpo.
     const incomingState = b.state && typeof b.state === 'object' ? b.state
       : (b.profile || b.progress || b.notes || b.createdCourses || b.materials || b.preferences || b.projects || b.saved) ? b : null;
-    if (!incomingState && !Array.isArray(b.conversations) && b.memory === undefined) {
-      return sendJson(req, res, 400, { erro: 'Estado inválido: manda state, conversations ou memory.' });
+    if (!incomingState && !Array.isArray(b.conversations) && b.memory === undefined && !b.studies) {
+      return sendJson(req, res, 400, { erro: 'Estado inválido: manda state, conversations, memory ou studies.' });
     }
     if (b.memory !== undefined && !applyMemory(u, b.memory)) return sendJson(req, res, 400, { erro: 'Memória inválida (máximo 100 itens de 500 caracteres).' });
     if (incomingState) mergeClientState(u, incomingState);
     if (Array.isArray(b.conversations)) mergeConversations(u, b.conversations);
+    if (b.studies || (incomingState && incomingState.studies)) studiesApi.mergeStudies(u, b.studies || incomingState.studies);
     saveDb();
     return sendJson(req, res, 200, {
       ok: true, updatedAt: u.state ? u.state.updatedAt : Date.now(), state: u.state,
       conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u),
+      studies: studiesApi.publicStudies(u),
       serverTime: Date.now(),
     });
   }
@@ -1093,14 +1111,14 @@ async function api(req, res, url) {
   /* avaliação final / certificado (só com aprendizagem demonstrada) */
   const avalMatch = route.match(/^\/api\/courses\/([a-z0-9-]+)\/assessment$/);
   if (avalMatch && req.method === 'GET') {
-    const u = currentUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
+    const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
     const pub = publicAssessment(avalMatch[1]);
     if (!pub) return sendJson(req, res, 404, { erro: 'Curso não encontrado.' });
     const st = { ...emptyState(), ...(u.state || {}) };
     return sendJson(req, res, 200, { ...pub, registro: st.assessments[avalMatch[1]] || null, certificate: st.certificates.find(c => c.courseId === avalMatch[1]) || null });
   }
   if (avalMatch && req.method === 'POST') {
-    const u = currentUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
+    const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
     if (rateLimited('aval:' + u.id, 20, 15 * 60e3)) return sendJson(req, res, 429, { erro: 'Muitas tentativas seguidas. Respira, revisa e tenta de novo daqui a pouco.' });
     const b = await readBody(req);
     const resultado = gradeAssessment(u, avalMatch[1], Array.isArray(b.answers) ? b.answers : [], b.project);
@@ -1222,6 +1240,11 @@ async function api(req, res, url) {
     const result = await axiaLearningPlan(authUser(req), b);
     if (result.error) return sendJson(req, res, 400, { ok: false, erro: result.error, error: result.error });
     return sendJson(req, res, 200, result);
+  }
+
+  /* Meus Estudos / Modo Imersão: CRUD, materiais, planejamento, AXIA acadêmica */
+  if (route.startsWith('/api/studies')) {
+    return studiesApi.handle(req, res, url, authUser(req), { sendJson, readBody, rateLimited });
   }
 
   return sendJson(req, res, 404, { erro: 'Não achei esse caminho.' });
