@@ -44,5 +44,22 @@ window.AXJ_CATALOG = {
     { id:'vida-real', name:'Vida Real sem Vergonha', desc:'Pergunta boba aqui não existe. Arroz, banco, documento, tudo vale.', members:3421 },
     { id:'programacao', name:'Primeira Linha de Código', desc:'Começando em programação do absoluto zero.', members:967 },
     { id:'maes-empreendem', name:'Mães que Empreendem', desc:'Beleza, comida, artesanato e venda pelo celular.', members:2105 }
+  ],
+  /* exemplos de pergunta — são só exemplos, vale qualquer assunto */
+  suggestions: [
+    'Quero aprender a tocar violão do zero',
+    'Me prepara pra prova de matemática',
+    'Quero editar vídeo no celular, praticando',
+    'Como faço pra abrir meu próprio negócio?',
+    'Quero aprender inglês conversando',
+    'Me ensina a cozinhar sem medo',
+    'Quero entender de dinheiro e sair das dívidas',
+    'Me ajuda a estudar pra concurso'
+  ],
+  praticas: [
+    { id:'pratica-video', title:'Editar um vídeo de 30 segundos', desc:'Corta, legenda e exporta com a AXIA do lado, toque a toque.', minutos:20 },
+    { id:'pratica-arroz', title:'Fazer o arroz de hoje', desc:'A AXIA acompanha cada passo na cozinha, sem pressa.', minutos:25 },
+    { id:'pratica-ingles', title:'Conversar 5 minutos em inglês', desc:'Frases da vida real, com correção gentil na hora.', minutos:10 },
+    { id:'pratica-dinheiro', title:'Organizar as contas da semana', desc:'Lista o que entra, o que sai e o que dá pra guardar.', minutos:15 }
   ]
 };

@@ -1,4 +1,5 @@
-# AXJLearn Cursos Livres — para subir na OUTRA conta Render da Juciléia.
+# AXJLearn Cursos Livres — publicado na OUTRA conta Render da Juciléia
+# (https://axjlearn.onrender.com, repo juhcileia67/axjlearn-site, plano free).
 # Nenhum segredo aqui dentro: os valores são cadastrados direto no painel do Render.
 services:
   - type: web
@@ -16,10 +17,17 @@ services:
       # Entrar com Google: ID público do cliente OAuth (tipo Web), criado no Google Cloud.
       - key: GOOGLE_CLIENT_ID
         sync: false
-      # AXIA: preencher no painel do Render (Environment), nunca no código.
+      # AXIA real: preencher no painel do Render (Environment), nunca no código.
+      # Sem AXIA_API_KEY + AXIA_MODEL, a AXIA fica em fallback-local honesto.
       - key: AXIA_API_KEY
         sync: false
       - key: AXIA_MODEL
         sync: false
+      # Opcional: provedor compatível com OpenAI fora do padrão.
       - key: AXIA_BASE_URL
+        sync: false
+      - key: AXIA_TIMEOUT_MS
+        value: "30000"
+      # Futuro: PostgreSQL para persistência definitiva (ver README).
+      - key: DATABASE_URL
         sync: false

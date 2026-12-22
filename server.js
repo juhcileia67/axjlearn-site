@@ -13,24 +13,77 @@ const DB_FILE = path.join(DATA_DIR, 'axjlearn-db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const IS_PROD = process.env.NODE_ENV === 'production';
 const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || '').trim();
-const ASSET_VERSION = '20261222-6';
+/* AXIA real: provedor compatível com OpenAI (chat completions + visão).
+   Só por variável de ambiente no painel do Render, nunca no código/chat. */
+const AXIA_API_KEY = String(process.env.AXIA_API_KEY || '').trim();
+const AXIA_MODEL = String(process.env.AXIA_MODEL || '').trim();
+const AXIA_BASE_URL = String(process.env.AXIA_BASE_URL || 'https://api.openai.com/v1').trim().replace(/\/$/, '');
+const AXIA_TIMEOUT_MS = Math.min(120000, Math.max(1000, Number(process.env.AXIA_TIMEOUT_MS) || 30000));
+const AXIA_RATE_LIMIT = Math.min(1000, Math.max(1, Number(process.env.AXIA_RATE_LIMIT_PER_10MIN) || 60));
+const DATABASE_URL_CONFIGURED = Boolean(String(process.env.DATABASE_URL || '').trim());
+const SCHEMA_VERSION = 2;
+const ASSET_VERSION = '20261222-7';
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 if (!process.env.SESSION_SECRET) console.warn('[AXJLearn] SESSION_SECRET não definida: sessões caem a cada reinício. Cadastre no Render.');
 
-/* ---------- banco simples em arquivo JSON ---------- */
-let db = { users: [], sessions: [], pairingCodes: [], devices: [] };
+const emptyState = () => ({ profile: {}, preferences: {}, progress: {}, saved: [], notes: [], materials: [], createdCourses: [], projects: [], achievements: [], communityPosts: [], conversations: [], assessments: {}, certificates: [], updatedAt: null });
+
+/* ---------- banco em arquivo JSON: migração + escrita atômica + backup ----------
+   Schema v1 (sem campo): {users,sessions,pairingCodes,devices}, state parcial.
+   Schema v2: state completo, conversations e memory por conta. A migração só
+   ACRESCENTA o que falta e preserva contas/campos desconhecidos: nada some.
+   Caminho definitivo (documentado no README): PostgreSQL via DATABASE_URL;
+   enquanto ela não existir, o JSON atômico abaixo é a fonte da verdade e o
+   plano free continua funcionando. DATABASE_URL sozinha ainda NÃO troca o
+   banco (health avisa), para nunca fingir persistência que não existe. */
+let db = { schemaVersion: SCHEMA_VERSION, users: [], sessions: [], pairingCodes: [], devices: [] };
+function migrateDb(raw) {
+  const out = raw && typeof raw === 'object' ? raw : {};
+  for (const k of ['users', 'sessions', 'pairingCodes', 'devices']) if (!Array.isArray(out[k])) out[k] = [];
+  for (const u of out.users) {
+    if (!u || typeof u !== 'object') continue;
+    u.state = { ...emptyState(), ...(u.state && typeof u.state === 'object' ? u.state : {}) };
+    if (!Array.isArray(u.conversations)) u.conversations = Array.isArray(u.state.conversations) ? u.state.conversations : [];
+    if (!Array.isArray(u.deletedConversations)) u.deletedConversations = [];
+    u.state.conversations = u.conversations;
+    if (!u.memory || typeof u.memory !== 'object') u.memory = { enabled: false, items: [], updatedAt: null };
+    if (!Array.isArray(u.memory.items)) u.memory.items = [];
+    u.memory.enabled = u.memory.enabled === true;
+  }
+  out.schemaVersion = SCHEMA_VERSION;
+  return out;
+}
 function loadDb() {
-  try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); }
-  catch { db = { users: [], sessions: [], pairingCodes: [], devices: [] }; }
+  for (const file of [DB_FILE, DB_FILE + '.bak']) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+      db = migrateDb(parsed);
+      if (file.endsWith('.bak')) console.warn('[AXJLearn] banco principal ilegível: recuperei do backup .bak');
+      return;
+    } catch { /* tenta o próximo */ }
+  }
+  db = migrateDb({});
 }
 let saveTimer = null;
+function saveDbNow() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tmp = DB_FILE + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, JSON.stringify(db));
+  const fd = fs.openSync(tmp, 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  try { if (fs.existsSync(DB_FILE)) fs.copyFileSync(DB_FILE, DB_FILE + '.bak'); } catch {}
+  fs.renameSync(tmp, DB_FILE); // troca atômica: nunca fica arquivo pela metade
+}
 function saveDb() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(DB_FILE, JSON.stringify(db)); }
+    try { saveDbNow(); }
     catch (e) { console.error('[AXJLearn] erro ao salvar banco:', e.message); }
   }, 150);
 }
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
+  try { clearTimeout(saveTimer); saveDbNow(); } catch {}
+  process.exit(0);
+});
 loadDb();
 
 /* ---------- utilidades ---------- */
@@ -98,10 +151,10 @@ function sendJson(req, res, status, obj, extraHeaders = {}) {
   });
   res.end(body);
 }
-function readBody(req) {
+function readBody(req, maxBytes = 512 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', c => { size += c.length; if (size > 512 * 1024) { reject(new Error('grande demais')); req.destroy(); } else chunks.push(c); });
+    req.on('data', c => { size += c.length; if (size > maxBytes) { const e = new Error('grande demais'); e.status = 413; reject(e); req.destroy(); } else chunks.push(c); });
     req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(new Error('json inválido')); } });
     req.on('error', reject);
   });
@@ -129,21 +182,141 @@ function deviceUser(req) {
   return db.users.find(u => u.id === d.userId) || null;
 }
 const publicUser = u => ({ id: u.id, name: u.name, email: u.email, createdAt: u.createdAt });
-const emptyState = () => ({ profile: {}, progress: {}, saved: [], notes: [], projects: [], achievements: [], communityPosts: [], assessments: {}, certificates: [], updatedAt: null });
+const authUser = req => currentUser(req) || deviceUser(req);
 
 /* Avaliações e certificados são registros do servidor: o cliente não pode
    forjar aprovação mandando estado pronto. Curso só fica "done" com
    certificado emitido aqui, depois de aprendizagem demonstrada. */
-function mergeClientState(user, incoming) {
+const STATE_ARRAY_KEYS = ['saved', 'notes', 'materials', 'createdCourses', 'projects', 'achievements', 'communityPosts'];
+const STATE_OBJECT_KEYS = ['profile', 'preferences'];
+function itemKey(item) {
+  if (item && typeof item === 'object') {
+    if (item.id != null) return 'id:' + item.id;
+    if (item.courseId != null) return 'course:' + item.courseId;
+    if (item.title != null) return 'title:' + item.title;
+  }
+  return 'json:' + JSON.stringify(item);
+}
+function mergeArrayByUpdatedAt(existing, incoming, incomingNewer) {
+  const map = new Map();
+  for (const item of Array.isArray(existing) ? existing : []) map.set(itemKey(item), item);
+  for (const item of Array.isArray(incoming) ? incoming : []) {
+    const k = itemKey(item);
+    const atual = map.get(k);
+    if (!atual) { map.set(k, item); continue; }
+    if (atual && item && typeof atual === 'object' && typeof item === 'object') {
+      const tAtual = Number(atual.updatedAt) || 0, tNovo = Number(item.updatedAt) || 0;
+      // Item mais novo vence campo a campo; empate segue o relógio do estado.
+      map.set(k, tNovo > tAtual || (tNovo === tAtual && incomingNewer)
+        ? { ...atual, ...item } : { ...item, ...atual });
+    } else if (incomingNewer) map.set(k, item);
+  }
+  return [...map.values()];
+}
+/* Merge de sincronização (site <-> Android): união por updatedAt, sem apagar
+   o que já existe. Campo ausente no envio nunca apaga o guardado; estado com
+   updatedAt mais antigo perde nos conflitos, mas itens novos dele entram.
+   Avaliações/certificados são só do servidor (cliente não forja aprovação). */
+function mergeClientState(user, incomingRaw) {
+  const incoming = incomingRaw && typeof incomingRaw === 'object' ? incomingRaw : {};
   const atual = { ...emptyState(), ...(user.state || {}) };
-  const merged = { ...emptyState(), ...incoming, assessments: atual.assessments || {}, certificates: atual.certificates || [], updatedAt: Date.now() };
-  merged.progress = { ...(incoming.progress || {}) };
-  for (const key of Object.keys(merged.progress)) {
+  const incomingNewer = !atual.updatedAt || !incoming.updatedAt || Number(incoming.updatedAt) >= Number(atual.updatedAt);
+  const merged = { ...emptyState(), ...atual };
+  for (const k of STATE_OBJECT_KEYS) {
+    if (incoming[k] && typeof incoming[k] === 'object' && !Array.isArray(incoming[k])) {
+      merged[k] = incomingNewer ? { ...(atual[k] || {}), ...incoming[k] } : { ...incoming[k], ...(atual[k] || {}) };
+    }
+  }
+  for (const k of STATE_ARRAY_KEYS) {
+    if (Array.isArray(incoming[k])) merged[k] = mergeArrayByUpdatedAt(atual[k], incoming[k], incomingNewer);
+  }
+  if (incoming.progress && typeof incoming.progress === 'object' && !Array.isArray(incoming.progress)) {
+    merged.progress = incomingNewer
+      ? { ...(atual.progress || {}), ...incoming.progress }
+      : { ...incoming.progress, ...(atual.progress || {}) };
+  }
+  // Conversas vivem em user.conversations; o state carrega uma cópia p/ clientes antigos.
+  if (Array.isArray(incoming.conversations)) mergeConversations(user, incoming.conversations);
+  merged.conversations = user.conversations || [];
+  merged.assessments = atual.assessments || {};
+  merged.certificates = atual.certificates || [];
+  for (const key of Object.keys(merged.progress || {})) {
     if (key.startsWith('curso:') && merged.progress[key] === 'done' && !merged.certificates.some(c => c.courseId === key.slice(6))) delete merged.progress[key];
   }
   for (const cert of merged.certificates) merged.progress['curso:' + cert.courseId] = 'done';
+  merged.updatedAt = Date.now();
   user.state = merged;
   return merged;
+}
+
+/* ---------- conversas e memória autorizada (por conta) ---------- */
+function cleanMessages(raw, max = 200) {
+  if (!Array.isArray(raw)) return null;
+  if (raw.length > max) return null;
+  const out = [];
+  for (const m of raw) {
+    if (!m || !['user', 'assistant'].includes(m.role)) continue;
+    const content = clean(m.content, 8000);
+    if (!content) continue;
+    out.push({ role: m.role, content, ...(m.at ? { at: Number(m.at) || undefined } : {}) });
+  }
+  return out;
+}
+function publicConversation(c) {
+  return { id: c.id, title: c.title, messages: c.messages || [], context: c.context || {}, createdAt: c.createdAt, updatedAt: c.updatedAt };
+}
+function normalizeConversation(user, raw, existing) {
+  const now = Date.now();
+  const messages = raw.messages !== undefined ? cleanMessages(raw.messages) : (existing ? existing.messages : []);
+  if (messages === null) return null;
+  const firstUser = (messages || []).find(m => m.role === 'user');
+  return {
+    id: existing ? existing.id : (clean(raw.id, 80) || crypto.randomUUID()),
+    title: clean(raw.title, 120) || (existing && existing.title) || (firstUser ? firstUser.content.slice(0, 60) : 'Nova conversa'),
+    messages: messages || [],
+    context: raw.context && typeof raw.context === 'object' ? raw.context : (existing ? existing.context : {}),
+    createdAt: existing ? existing.createdAt : (Number(raw.createdAt) || now),
+    updatedAt: Number(raw.updatedAt) || now,
+  };
+}
+function mergeConversations(user, incoming) {
+  if (!Array.isArray(user.conversations)) user.conversations = [];
+  for (const raw of incoming || []) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = clean(raw.id, 80);
+    const existing = id ? user.conversations.find(c => c.id === id) : null;
+    const tomb = id ? (user.deletedConversations || []).find(t => t.id === id) : null;
+    if (tomb && !existing && !(Number(raw.updatedAt) > Number(tomb.deletedAt))) continue; // apagada não ressuscita em sync velho
+    if (tomb && Number(raw.updatedAt) > Number(tomb.deletedAt)) user.deletedConversations = user.deletedConversations.filter(t => t.id !== id);
+    if (existing && Number(raw.updatedAt) && Number(raw.updatedAt) < Number(existing.updatedAt)) continue; // versão antiga não sobrescreve
+    const conv = normalizeConversation(user, raw, existing);
+    if (!conv) continue;
+    if (existing) Object.assign(existing, conv);
+    else user.conversations.push(conv);
+  }
+  user.conversations.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  if (user.state) user.state.conversations = user.conversations;
+  return user.conversations;
+}
+function publicMemory(user) {
+  const m = user.memory && typeof user.memory === 'object' ? user.memory : { enabled: false, items: [], updatedAt: null };
+  return { enabled: m.enabled === true, items: Array.isArray(m.items) ? m.items : [], updatedAt: m.updatedAt || null };
+}
+function applyMemory(user, raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const atual = publicMemory(user);
+  if (Number(raw.updatedAt) && atual.updatedAt && Number(raw.updatedAt) < Number(atual.updatedAt)) return atual;
+  let items = atual.items;
+  if (raw.items !== undefined) {
+    if (!Array.isArray(raw.items) || raw.items.length > 100) return null;
+    items = raw.items.map(i => clean(typeof i === 'string' ? i : (i && i.text), 500)).filter(Boolean);
+  }
+  user.memory = {
+    enabled: raw.enabled !== undefined ? raw.enabled === true : atual.enabled,
+    items,
+    updatedAt: Date.now(),
+  };
+  return publicMemory(user);
 }
 
 function startSession(user) {
@@ -307,32 +480,386 @@ function gradeAssessment(user, courseId, answers, project) {
       : 'Ainda não foi dessa vez, e tá tudo bem. Revisa os pontos abaixo com a AXIA e tenta de novo quando quiser.' };
 }
 
-/* ---------- AXIA (provedor por variável de ambiente) ---------- */
-function axiaConfigured() { return Boolean(process.env.AXIA_API_KEY && process.env.AXIA_MODEL); }
+/* ---------- AXIA: IA real multimodal (OpenAI-compatible) + fallback honesto ----------
+   Com AXIA_API_KEY + AXIA_MODEL: chat completions com visão (image_url),
+   streaming SSE e JSON estruturado (visão/plano). Sem chave: NUNCA finge IA —
+   responde provider 'fallback-local', genérico (sem roteiro de assuntos) e
+   diz exatamente qual variável falta cadastrar no Render. */
+function axiaMissing() {
+  const missing = [];
+  if (!AXIA_API_KEY) missing.push('AXIA_API_KEY');
+  if (!AXIA_MODEL) missing.push('AXIA_MODEL');
+  return missing;
+}
+function axiaConfigured() { return axiaMissing().length === 0; }
+function axiaLimitation() {
+  const missing = axiaMissing();
+  if (!missing.length) return null;
+  return 'A AXIA real ainda não está ligada neste servidor: falta cadastrar ' +
+    missing.join(' e ') + ' no painel do Render (Environment). ' +
+    'Enquanto isso, esta é uma resposta local limitada, sem inteligência artificial.';
+}
+function axiaStatus() {
+  const configured = axiaConfigured();
+  return {
+    configured,
+    provider: configured ? 'axia' : 'fallback-local',
+    missing: axiaMissing(),
+    model: configured ? AXIA_MODEL : null,
+    baseUrlConfigured: Boolean(process.env.AXIA_BASE_URL),
+    vision: configured,
+    stream: configured,
+    ...(configured ? {} : { limitation: axiaLimitation() }),
+  };
+}
+/* Contexto: aceita o contrato novo {mode,courseTitle,lessonTitle,goal} e o
+   legado do site {modo,curso,aula,guia,tela}. mode 'curso' = guiar sem dar
+   resposta na lata; 'conversa' = cotidiano, direto. */
 function axiaContexto(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
-  const modo = ['curso','avaliacao','guia'].includes(c.modo) ? c.modo : 'cotidiano';
-  return { modo, tela: clean(c.tela, 80), curso: clean(c.curso, 120), aula: clean(c.aula, 160), guia: clean(c.guia, 120) };
+  const modoRaw = clean(c.mode || c.modo, 40).toLowerCase();
+  const emCurso = ['curso', 'course', 'avaliacao', 'avaliação', 'guia', 'aula', 'exercicio', 'exercício'].includes(modoRaw);
+  return {
+    mode: emCurso ? 'curso' : 'conversa',
+    modo: emCurso ? 'curso' : 'cotidiano',
+    courseTitle: clean(c.courseTitle || c.curso, 160),
+    lessonTitle: clean(c.lessonTitle || c.aula || c.guia, 200),
+    goal: clean(c.goal || c.objetivo, 300),
+    tela: clean(c.tela || c.screen, 80),
+    activity: clean(c.activity || c.atividade, 200),
+    step: clean(c.step || c.passo, 300),
+  };
 }
-async function axiaChat(messages, contexto) {
-  const base = (process.env.AXIA_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
-  const r = await fetch(base + '/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.AXIA_API_KEY },
-    body: JSON.stringify({
-      model: process.env.AXIA_MODEL,
-      messages: [
-        { role: 'system', content: 'Você é a AXIA, professora particular do AXJLearn Cursos Livres. Ensine em português simples, sem vergonha e sem tratar a pessoa como criança. Adapte ao ritmo e ao modo de aprender (ler, ouvir, praticar, conversar). Nunca sugira pagamento, assinatura ou compra: tudo no AXJLearn é gratuito. Em temas de banco, documentos, saúde e segurança, avise para conferir a regra atual na fonte oficial. REGRA DE OURO: em contexto de curso, aula, exercício ou avaliação, você NUNCA entrega a resposta pronta da atividade. Em vez disso, guia com uma pergunta de cada vez, dica progressiva, explicação do conceito com exemplo diferente do exercício e pede a tentativa da pessoa; só confirma depois que ela tentar. Se a pessoa insistir pela resposta, acolhe e oferece uma dica maior ou um exemplo parecido resolvido, nunca a resposta da atividade dela. Já em conversa sobre coisas do dia a dia, fora de curso, você fala tranquilo e direto, respondendo normalmente.' },
-        { role: 'system', content: contexto.modo === 'cotidiano'
-          ? 'Contexto atual: conversa cotidiana, fora de curso. Responda direto e tranquilo.'
-          : 'Contexto atual: ' + contexto.modo + (contexto.curso ? ' do curso “' + contexto.curso + '”' : '') + (contexto.aula ? ', aula/parte: ' + contexto.aula : '') + (contexto.guia ? ', guia: ' + contexto.guia : '') + (contexto.tela ? ', tela: ' + contexto.tela : '') + '. Vale a regra de não dar resposta na lata: guie com perguntas e dicas.' },
-        ...messages.slice(-12)
-      ]
-    })
+function axiaSystemMessages(contexto, user) {
+  const msgs = [{
+    role: 'system',
+    content: 'Você é a AXIA, professora particular do AXJLearn Cursos Livres. Personalidade: acolhedora, direta, com humor leve e sarcasmo sem exagero quando couber, nunca tratando a pessoa como criança e nunca fazendo a pessoa sentir vergonha de não saber. Ensine em português simples, adapte ao ritmo e ao modo de aprender (ler, ouvir, assistir, praticar, conversar), e lembre que os exemplos que a pessoa cita são só exemplos, nunca uma lista fechada: vale para qualquer assunto. Admita incerteza com honestidade ("não tenho certeza, vamos conferir") em vez de inventar; se não souber, diga e proponha como verificar. Nunca sugira pagamento, assinatura ou compra: tudo no AXJLearn é gratuito. Em banco, documentos, saúde e segurança, avise para conferir a regra atual na fonte oficial. REGRA DE OURO: em contexto de curso, aula, exercício ou avaliação, você NUNCA entrega a resposta pronta da atividade. Em vez disso, guia com uma pergunta de cada vez, dica progressiva, explicação do conceito com exemplo diferente do exercício e pede a tentativa da pessoa; só confirma depois que ela tentar. Se a pessoa insistir pela resposta, acolhe e oferece uma dica maior ou um exemplo parecido resolvido, nunca a resposta da atividade dela. Já em conversa sobre coisas do dia a dia, fora de curso, você fala tranquilo e direto, respondendo normalmente. Certificado só depois de a pessoa demonstrar que realmente aprendeu.',
+  }];
+  msgs.push({
+    role: 'system',
+    content: contexto.mode === 'conversa'
+      ? 'Contexto atual: conversa cotidiana, fora de curso. Responda direto e tranquilo.' +
+        (contexto.goal ? ' Objetivo declarado: ' + contexto.goal + '.' : '')
+      : 'Contexto atual: curso' +
+        (contexto.courseTitle ? ' “' + contexto.courseTitle + '”' : '') +
+        (contexto.lessonTitle ? ', aula/parte: ' + contexto.lessonTitle : '') +
+        (contexto.goal ? ', objetivo: ' + contexto.goal : '') +
+        (contexto.tela ? ', tela: ' + contexto.tela : '') +
+        '. Vale a regra de não dar resposta na lata: guie com perguntas e dicas.',
   });
-  if (!r.ok) throw new Error('provedor respondeu ' + r.status);
-  const data = await r.json();
-  return data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : '';
+  // Memória só entra se a pessoa ligou explicitamente (autorizada).
+  if (user && user.memory && user.memory.enabled === true && Array.isArray(user.memory.items) && user.memory.items.length) {
+    msgs.push({
+      role: 'system',
+      content: 'Memória autorizada pela pessoa (use só para personalizar, sem expor de forma estranha):\n- ' +
+        user.memory.items.slice(0, 50).map(i => clean(i, 500)).filter(Boolean).join('\n- '),
+    });
+  }
+  return msgs;
+}
+/* Anexos: imagem vai como image_url ao provedor; documento entra como texto
+   limitado no contexto. Validação de tipo/tamanho antes de qualquer envio. */
+const IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+const DOC_MIMES = ['text/plain', 'text/markdown', 'text/csv', 'application/json', 'application/pdf'];
+const MAX_IMAGE_DATAURL = 5_600_000; // ~4 MB de imagem
+function validateAttachments(raw) {
+  if (raw === undefined) return { attachments: [] };
+  if (!Array.isArray(raw) || raw.length > 4) return { error: 'Anexos inválidos: no máximo 4 por mensagem.' };
+  const out = [];
+  let docChars = 0;
+  for (const a of raw) {
+    if (!a || typeof a !== 'object') return { error: 'Anexo inválido.' };
+    const kind = clean(a.kind, 20), name = clean(a.name, 120) || 'anexo', mime = clean(a.mime, 80).toLowerCase();
+    if (kind === 'image') {
+      const dataUrl = String(a.dataUrl || '');
+      const m = dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
+      if (!m || (mime && !IMAGE_MIMES.includes(mime))) return { error: 'Imagem inválida: usa PNG, JPEG, WebP ou GIF em dataUrl base64.' };
+      if (dataUrl.length > MAX_IMAGE_DATAURL) return { error: 'Imagem grande demais (máximo ~4 MB). Reduz e tenta de novo.' };
+      out.push({ kind, name, mime: m[1], dataUrl });
+    } else if (kind === 'document') {
+      if (mime && !DOC_MIMES.includes(mime) && !mime.startsWith('text/')) return { error: 'Documento não suportado: manda texto (txt/md/csv/json) ou o texto extraído do PDF.' };
+      const text = String(a.text || '');
+      if (!text.trim()) return { error: 'Documento sem texto: o cliente precisa extrair e mandar o texto do documento.' };
+      if (text.length > 20000) return { error: 'Documento grande demais (máximo 20 mil caracteres por documento).' };
+      docChars += text.length;
+      if (docChars > 40000) return { error: 'Documentos grandes demais no total (máximo 40 mil caracteres).' };
+      out.push({ kind, name, mime: mime || 'text/plain', text });
+    } else return { error: 'Tipo de anexo não suportado: usa image ou document.' };
+  }
+  return { attachments: out };
+}
+function validateChatInput(body) {
+  const messages = cleanMessages(body && body.messages, 60);
+  if (!messages || !messages.length) return { error: 'Manda ao menos uma mensagem pra AXIA (messages com role user/assistant).' };
+  const total = messages.reduce((n, m) => n + m.content.length, 0);
+  if (total > 60000) return { error: 'Conversa grande demais pra uma chamada (máximo 60 mil caracteres).' };
+  const att = validateAttachments(body && body.attachments);
+  if (att.error) return { error: att.error };
+  return { messages, attachments: att.attachments, contexto: axiaContexto(body && (body.context || body.contexto)) };
+}
+function providerMessages(contexto, user, messages, attachments) {
+  const msgs = [...axiaSystemMessages(contexto, user), ...messages.map(m => ({ role: m.role, content: m.content }))];
+  const images = attachments.filter(a => a.kind === 'image');
+  const docs = attachments.filter(a => a.kind === 'document');
+  if (images.length || docs.length) {
+    let lastUser = -1;
+    for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === 'user') { lastUser = i; break; }
+    if (lastUser < 0) { msgs.push({ role: 'user', content: 'Analisa o que eu anexei, por favor.' }); lastUser = msgs.length - 1; }
+    let text = msgs[lastUser].content;
+    for (const d of docs) text += '\n\n[Documento anexado: ' + d.name + ']\n' + d.text + '\n[Fim do documento]';
+    msgs[lastUser] = images.length
+      ? { role: 'user', content: [{ type: 'text', text }, ...images.map(i => ({ type: 'image_url', image_url: { url: i.dataUrl } }))] }
+      : { role: 'user', content: text };
+  }
+  return msgs;
+}
+class AxiaProviderError extends Error {
+  constructor(message, status) { super(message); this.status = status || 502; }
+}
+async function axiaProviderFetch(payload, externalSignal) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), AXIA_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', onAbort, { once: true });
+  }
+  try {
+    const r = await fetch(AXIA_BASE_URL + '/chat/completions', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + AXIA_API_KEY },
+      body: JSON.stringify({ model: AXIA_MODEL, ...payload }),
+    });
+    if (!r.ok) {
+      await r.text().catch(() => ''); // consome sem expor corpo/chave
+      throw new AxiaProviderError('O provedor da AXIA respondeu ' + r.status + '. Confere AXIA_MODEL/AXIA_BASE_URL e o saldo/limite da conta do provedor.', 502);
+    }
+    return r;
+  } catch (e) {
+    if (e instanceof AxiaProviderError) throw e;
+    if (e && e.name === 'AbortError') throw new AxiaProviderError('A AXIA demorou demais e a chamada foi cancelada (timeout de ' + Math.round(AXIA_TIMEOUT_MS / 1000) + 's). Tenta de novo.', 504);
+    throw new AxiaProviderError('Não consegui falar com o provedor da AXIA agora. Tenta de novo em instantes.', 502);
+  } finally {
+    clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener('abort', onAbort);
+  }
+}
+async function axiaProviderChat(providerMsgs, opts = {}) {
+  const r = await axiaProviderFetch({
+    messages: providerMsgs,
+    temperature: opts.temperature != null ? opts.temperature : 0.7,
+    ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
+  }, opts.signal);
+  const data = await r.json().catch(() => null);
+  const content = data && data.choices && data.choices[0] && data.choices[0].message
+    ? data.choices[0].message.content : '';
+  const text = typeof content === 'string' ? content
+    : Array.isArray(content) ? content.map(c => c && c.text || '').join('') : '';
+  if (!text.trim()) throw new AxiaProviderError('O provedor da AXIA respondeu vazio. Tenta de novo.', 502);
+  return text;
+}
+function parseJsonObject(text) {
+  const raw = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  try { return JSON.parse(raw); } catch {}
+  const start = raw.indexOf('{'), end = raw.lastIndexOf('}');
+  if (start >= 0 && end > start) { try { return JSON.parse(raw.slice(start, end + 1)); } catch {} }
+  return null;
+}
+/* Fallback local: genérico de verdade — nenhuma palavra-chave de assunto,
+   nenhum roteiro. Só acolhe, aplica a regra do modo e diz a limitação. */
+function fallbackChatText(contexto, messages, attachments) {
+  const limitation = axiaLimitation();
+  if (attachments.length) {
+    return 'Recebi teu anexo, mas sem a IA ligada eu não consigo ver imagem nem ler documento de verdade — não vou fingir que vi. ' + limitation;
+  }
+  if (contexto.mode === 'curso') {
+    return 'Vamos por partes, sem resposta na lata 💜 Me conta o que tu já tentou até aqui, mesmo incompleto: qual é a primeira coisinha dessa parte que tu consegue explicar com tuas palavras? A partir da tua tentativa eu te guio com a próxima dica. (' + limitation + ')';
+  }
+  return 'Entendi 💜 Me conta um pouquinho mais do que tu precisa, do teu jeito mesmo, que eu te acompanho — e se quiser aprender um assunto do zero, eu monto um plano estruturado pra ti. (' + limitation + ')';
+}
+
+/* ---------- visão guiada (bolha sobre outros apps) ---------- */
+function validateVisionInput(body) {
+  const dataUrl = String((body && body.imageDataUrl) || '');
+  if (!/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) {
+    return { error: 'Manda a captura em imageDataUrl (PNG/JPEG/WebP/GIF em base64).' };
+  }
+  if (dataUrl.length > MAX_IMAGE_DATAURL) return { error: 'Captura grande demais (máximo ~4 MB). Reduz e tenta de novo.' };
+  return {
+    imageDataUrl: dataUrl,
+    question: clean(body.question, 1000),
+    contexto: axiaContexto(body.context || body.contexto),
+  };
+}
+const clamp01 = v => Math.min(1, Math.max(0, Number(v) || 0));
+async function axiaVision(user, input) {
+  if (!axiaConfigured()) {
+    return {
+      ok: true,
+      text: 'Sem a IA ligada eu não consigo ver tua tela, então não vou inventar onde clicar. ' + axiaLimitation(),
+      target: null, stepComplete: false, confidence: 0,
+      provider: 'fallback-local', limitation: axiaLimitation(),
+    };
+  }
+  const ctx = input.contexto;
+  const prompt = 'Você é a AXIA guiando a pessoa numa tela de outro aplicativo, com autorização dela. ' +
+    'Atividade: ' + (ctx.activity || ctx.courseTitle || 'não informada') + '. ' +
+    'Passo atual: ' + (ctx.step || ctx.lessonTitle || 'não informado') + '. ' +
+    'Objetivo: ' + (ctx.goal || 'não informado') + '. ' +
+    (input.question ? 'Pergunta da pessoa: ' + input.question + '. ' : '') +
+    'Olhe a imagem e responda SOMENTE com JSON válido neste formato: ' +
+    '{"text":"explicação curta e acolhedora do próximo passo","target":{"x":0.5,"y":0.5,"label":"nome do botão/elemento","shape":"arrow"} ou null,"stepComplete":false,"confidence":0.8}. ' +
+    'x e y são coordenadas normalizadas de 0 a 1 (0,0 = canto superior esquerdo) do CENTRO do elemento onde tocar. ' +
+    'shape é "arrow", "circle" ou "highlight". Se o elemento não estiver visível ou você não tiver certeza, target=null e confidence baixa — nunca invente um alvo. ' +
+    'stepComplete=true só se a imagem mostrar claramente que o passo atual já foi concluído. Admita incerteza no text quando houver.';
+  const raw = await axiaProviderChat([
+    ...axiaSystemMessages({ ...ctx, mode: 'curso' }, user),
+    { role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: input.imageDataUrl } }] },
+  ], { temperature: 0.2, json: true });
+  const parsed = parseJsonObject(raw);
+  if (!parsed || typeof parsed.text !== 'string') {
+    return {
+      ok: true,
+      text: 'A IA respondeu num formato que eu não consegui validar, então não vou apontar nada na tua tela. Tenta de novo.',
+      target: null, stepComplete: false, confidence: 0,
+      provider: 'axia', limitation: 'Resposta de visão inválida do provedor; nenhum alvo foi inventado.',
+    };
+  }
+  let target = null;
+  if (parsed.target && typeof parsed.target === 'object' &&
+      Number.isFinite(Number(parsed.target.x)) && Number.isFinite(Number(parsed.target.y))) {
+    target = {
+      x: clamp01(parsed.target.x),
+      y: clamp01(parsed.target.y),
+      label: clean(parsed.target.label, 80) || 'aqui',
+      shape: ['arrow', 'circle', 'highlight'].includes(parsed.target.shape) ? parsed.target.shape : 'highlight',
+    };
+  }
+  return {
+    ok: true,
+    text: clean(parsed.text, 2000),
+    target,
+    stepComplete: parsed.stepComplete === true,
+    confidence: clamp01(parsed.confidence),
+    provider: 'axia',
+  };
+}
+
+/* ---------- plano de aprendizagem universal (qualquer assunto) ---------- */
+function fallbackPlan(goal, opts = {}) {
+  const g = goal;
+  const nivel = clean(opts.level, 60) || 'do zero';
+  const tempo = clean(opts.timeAvailable, 60);
+  const lesson = (title, objective, material, exercise) => ({ title, objective, material, exercise });
+  return {
+    title: 'Plano para aprender ' + g,
+    diagnosticQuestions: [
+      'O que tu já sabe ou já tentou sobre ' + g + ', mesmo que seja só de ouvir falar?',
+      'Pra que tu quer aprender ' + g + '? O que tu quer conseguir fazer no final?',
+      'Como tu aprende melhor: lendo, ouvindo, assistindo, praticando ou conversando?',
+      'Quanto tempo tu tem por dia/semana pra praticar' + (tempo ? ' (tu disse: ' + tempo + ')' : '') + '?',
+      'O que costuma te travar quando tu aprende algo novo?',
+    ],
+    modules: [
+      { title: '1. Fundamentos de ' + g, lessons: [
+        lesson('O mapa de ' + g, 'Entender o que é ' + g + ', pra que serve e quais são as partes principais, partindo ' + nivel + '.', 'Uma visão geral curta e um glossário com os termos essenciais de ' + g + ', explicados em linguagem simples.', 'Explica com tuas palavras, em 3 frases, o que é ' + g + ' e pra que serve.'),
+        lesson('Vocabulário e ideias-base', 'Dominar os conceitos que aparecem o tempo todo em ' + g + '.', 'Lista comentada dos conceitos-base com um exemplo concreto de cada um.', 'Liga cada conceito a um exemplo da tua vida ou do teu objetivo.'),
+        lesson('Primeiro contato prático', 'Fazer a coisa mais simples possível dentro de ' + g + ', sem medo de errar.', 'Um passo a passo guiado da tarefa mais básica de ' + g + '.', 'Repete a tarefa básica duas vezes e anota onde travou.'),
+      ] },
+      { title: '2. Prática guiada em ' + g, lessons: [
+        lesson('Técnicas centrais', 'Aprender as técnicas que resolvem a maioria das situações em ' + g + '.', 'Demonstrações comentadas das técnicas centrais, uma de cada vez.', 'Pratica cada técnica isolada antes de juntar tudo.'),
+        lesson('Erros comuns e como sair deles', 'Reconhecer os tropeços mais frequentes de quem está aprendendo ' + g + '.', 'Catálogo de erros comuns com causa e correção.', 'Provoca um erro de propósito num ambiente seguro e corrige sozinho.'),
+        lesson('Rotina de prática', 'Criar uma rotina curta e constante' + (tempo ? ' dentro de ' + tempo : '') + '.', 'Um roteiro de prática com aquecimento, foco do dia e revisão.', 'Cumpre a rotina por uma semana e registra o que melhorou.'),
+      ] },
+      { title: '3. Aprofundamento em ' + g, lessons: [
+        lesson('Casos variados', 'Aplicar o que aprendeu em situações diferentes das dos exemplos.', 'Casos reais ou simulados de ' + g + ' com dificuldade crescente.', 'Resolve um caso novo sem olhar a solução, depois compara.'),
+        lesson('Qualidade e critério', 'Saber julgar se um resultado em ' + g + ' está bom e por quê.', 'Critérios de qualidade usados por quem já domina ' + g + '.', 'Avalia dois resultados (um bom, um fraco) usando os critérios.'),
+        lesson('Ensinar para fixar', 'Consolidar explicando ' + g + ' para outra pessoa ou para a AXIA.', 'Um roteiro de explicação com perguntas prováveis de quem ouve.', 'Ensina um conceito de ' + g + ' em voz alta e anota as dúvidas que surgirem.'),
+      ] },
+      { title: '4. Autonomia em ' + g, lessons: [
+        lesson('Projeto próprio', 'Juntar tudo num projeto teu, ligado ao teu objetivo com ' + g + '.', 'Um plano de projeto com etapas, materiais e marcos de conferência.', 'Executa o projeto registrando decisões e dificuldades.'),
+        lesson('Revisão e lacunas', 'Voltar aos pontos fracos identificados na prática.', 'Mapa do que já domina e do que ainda falta em ' + g + '.', 'Refaz as tarefas em que travou e mede a diferença.'),
+        lesson('Próximos caminhos', 'Escolher como continuar evoluindo em ' + g + ' depois deste plano.', 'Caminhos de especialização e fontes confiáveis para continuar.', 'Define tua próxima meta em ' + g + ' e o primeiro passo dela.'),
+      ] },
+    ],
+    project: 'Um projeto final teu aplicando ' + g + ' ao teu objetivo, do planejamento à entrega, com registro do processo e do que tu aprendeu no caminho.',
+    assessment: { criteria: [
+      'Explicar os conceitos-base de ' + g + ' com as próprias palavras, sem decorar.',
+      'Executar as tarefas centrais de ' + g + ' sem passo a passo na frente.',
+      'Reconhecer e corrigir os erros mais comuns sozinho.',
+      'Entregar o projeto final e defender as escolhas feitas.',
+      'Certificado só depois de demonstrar esse domínio na avaliação — abrir telas não conta.',
+    ] },
+    experiences: [
+      'Praticar ' + g + ' numa situação real, pequena e segura, e contar como foi.',
+      'Observar alguém experiente em ' + g + ' (presencial ou em vídeo) anotando o que ela faz diferente.',
+      'Ensinar um pedacinho de ' + g + ' para outra pessoa.',
+      'Variar as condições de prática para não depender de um único cenário.',
+    ],
+  };
+}
+function normalizePlan(raw, goal) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.modules) || !raw.modules.length) return null;
+  const str = (v, max) => clean(v, max);
+  const modules = raw.modules.slice(0, 12).map(m => ({
+    title: str(m && m.title, 160),
+    lessons: (Array.isArray(m && m.lessons) ? m.lessons : []).slice(0, 12).map(l => ({
+      title: str(l && l.title, 160),
+      objective: str(l && l.objective, 500),
+      material: str(l && l.material, 800),
+      exercise: str(l && l.exercise, 800),
+    })).filter(l => l.title),
+  })).filter(m => m.title && m.lessons.length);
+  if (!modules.length) return null;
+  const list = (v, maxItems, maxLen) => (Array.isArray(v) ? v : []).slice(0, maxItems).map(x => str(x, maxLen)).filter(Boolean);
+  const criteria = list(raw.assessment && raw.assessment.criteria, 12, 400);
+  return {
+    title: str(raw.title, 200) || ('Plano para aprender ' + goal),
+    diagnosticQuestions: list(raw.diagnosticQuestions, 10, 400),
+    modules,
+    project: str(raw.project, 1000),
+    assessment: { criteria: criteria.length ? criteria : ['Demonstrar domínio prático do assunto na avaliação final.'] },
+    experiences: list(raw.experiences, 10, 400),
+  };
+}
+async function axiaLearningPlan(user, body) {
+  const goal = clean(body && body.goal, 300);
+  if (!goal) return { error: 'Conta pra AXIA o que tu quer aprender (goal). Vale qualquer assunto.' };
+  const opts = {
+    level: clean(body.level, 80), mode: clean(body.mode, 80),
+    timeAvailable: clean(body.timeAvailable, 80),
+    interests: Array.isArray(body.interests) ? body.interests.slice(0, 10).map(i => clean(i, 80)).filter(Boolean)
+      : clean(body.interests, 200) ? [clean(body.interests, 200)] : [],
+  };
+  if (!axiaConfigured()) {
+    return { ok: true, plan: fallbackPlan(goal, opts), provider: 'fallback-local', limitation: axiaLimitation() };
+  }
+  const prompt = 'Monte um plano de aprendizagem completo e universal para o objetivo: "' + goal + '". ' +
+    (opts.level ? 'Nível atual: ' + opts.level + '. ' : '') +
+    (opts.mode ? 'Modo preferido de aprender: ' + opts.mode + '. ' : '') +
+    (opts.timeAvailable ? 'Tempo disponível: ' + opts.timeAvailable + '. ' : '') +
+    (opts.interests.length ? 'Interesses para usar nos exemplos: ' + opts.interests.join(', ') + '. ' : '') +
+    'Vale qualquer assunto, do zero ao avançado, com diagnóstico, prática e projeto. ' +
+    'Responda SOMENTE com JSON válido neste formato: {"title":"...","diagnosticQuestions":["..."],' +
+    '"modules":[{"title":"...","lessons":[{"title":"...","objective":"...","material":"...","exercise":"..."}]}],' +
+    '"project":"...","assessment":{"criteria":["..."]},"experiences":["..."]}. ' +
+    'Inclua nos critérios que certificado só vem depois de demonstrar aprendizagem de verdade.';
+  try {
+    const raw = await axiaProviderChat([
+      ...axiaSystemMessages({ mode: 'conversa', goal }, user),
+      { role: 'user', content: prompt },
+    ], { temperature: 0.4, json: true });
+    const plan = normalizePlan(parseJsonObject(raw), goal);
+    if (!plan) {
+      return { ok: true, plan: fallbackPlan(goal, opts), provider: 'fallback-local',
+        limitation: 'O provedor de IA devolveu um plano em formato inválido; montei o plano estrutural local em vez de fingir.' };
+    }
+    return { ok: true, plan, provider: 'axia' };
+  } catch (e) {
+    return { ok: true, plan: fallbackPlan(goal, opts), provider: 'fallback-local',
+      limitation: (e && e.message) || 'O provedor de IA falhou; plano estrutural local.' };
+  }
 }
 
 /* ---------- rotas de API ---------- */
@@ -340,7 +867,19 @@ async function api(req, res, url) {
   const ip = req.socket.remoteAddress || 'ip';
   const route = url.pathname;
 
-  if (route === '/api/health') return sendJson(req, res, 200, { ok: true, app: 'AXJLearn', axiaLigada: axiaConfigured(), googleLigado: Boolean(GOOGLE_CLIENT_ID) });
+  if (route === '/api/health') return sendJson(req, res, 200, {
+    ok: true, app: 'AXJLearn',
+    axiaLigada: axiaConfigured(), googleLigado: Boolean(GOOGLE_CLIENT_ID),
+    axia: axiaStatus(),
+    google: { configured: Boolean(GOOGLE_CLIENT_ID) },
+    persistence: {
+      type: 'json-file', schemaVersion: SCHEMA_VERSION, atomicWrite: true, backup: true,
+      databaseUrlConfigured: DATABASE_URL_CONFIGURED,
+      note: DATABASE_URL_CONFIGURED
+        ? 'DATABASE_URL cadastrada, mas a migração para PostgreSQL ainda não foi ativada neste servidor; o JSON atômico segue sendo a fonte da verdade.'
+        : 'Banco em arquivo JSON com escrita atômica e backup .bak. Para ficar definitivo, migrar para PostgreSQL via DATABASE_URL (ver README).',
+    },
+  });
 
   if (route === '/api/auth/register' && req.method === 'POST') {
     if (rateLimited('reg:' + ip, 10, 15 * 60e3)) return sendJson(req, res, 429, { erro: 'Muitas tentativas. Espera um pouquinho.' });
@@ -348,7 +887,7 @@ async function api(req, res, url) {
     const name = clean(b.name, 80), email = clean(b.email, 160).toLowerCase(), password = String(b.password || '');
     if (!name || !emailOk(email) || password.length < 8) return sendJson(req, res, 400, { erro: 'Confere nome, e-mail e senha (mínimo 8 caracteres).' });
     if (db.users.some(u => u.email === email)) return sendJson(req, res, 409, { erro: 'Esse e-mail já tem conta. Tenta entrar.' });
-    const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState() };
+    const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null } };
     db.users.push(user);
     const t = startSession(user);
     saveDb();
@@ -386,7 +925,7 @@ async function api(req, res, url) {
         user.googleSub = perfil.sub;
         if (!user.name && perfil.name) user.name = perfil.name;
       } else {
-        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState() };
+        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null } };
         db.users.push(user);
       }
     }
@@ -405,21 +944,23 @@ async function api(req, res, url) {
 
   if (route === '/api/me') {
     const u = currentUser(req);
-    return sendJson(req, res, 200, { user: u ? publicUser(u) : null, axiaLigada: axiaConfigured(), googleLigado: Boolean(GOOGLE_CLIENT_ID) });
+    return sendJson(req, res, 200, { user: u ? publicUser(u) : null, axiaLigada: axiaConfigured(), googleLigado: Boolean(GOOGLE_CLIENT_ID), axia: axiaStatus() });
   }
 
-  /* estado do aluno (site) */
+  /* estado do aluno (site e Android, mesma conta) */
   if (route === '/api/state' && req.method === 'GET') {
-    const u = currentUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
-    return sendJson(req, res, 200, { state: u.state || emptyState() });
+    const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
+    return sendJson(req, res, 200, { state: u.state || emptyState(), conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u) });
   }
   if (route === '/api/state' && req.method === 'PUT') {
-    const u = currentUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
-    const b = await readBody(req);
+    const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
+    const b = await readBody(req, 2 * 1024 * 1024);
     if (!b.state || typeof b.state !== 'object') return sendJson(req, res, 400, { erro: 'Estado inválido.' });
+    if (b.memory !== undefined && !applyMemory(u, b.memory)) return sendJson(req, res, 400, { erro: 'Memória inválida (máximo 100 itens de 500 caracteres).' });
     mergeClientState(u, b.state);
+    if (Array.isArray(b.conversations)) mergeConversations(u, b.conversations);
     saveDb();
-    return sendJson(req, res, 200, { ok: true, updatedAt: u.state.updatedAt });
+    return sendJson(req, res, 200, { ok: true, updatedAt: u.state.updatedAt, state: u.state, conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u) });
   }
 
   /* pareamento site <-> Android */
@@ -448,20 +989,105 @@ async function api(req, res, url) {
     return sendJson(req, res, 200, { devices: db.devices.filter(d => d.userId === u.id).map(d => ({ id: d.id, name: d.name, createdAt: d.createdAt, lastSeenAt: d.lastSeenAt })) });
   }
 
-  /* sincronização do Android */
+  /* sincronização site <-> Android: perfil, progresso, cursos criados,
+     anotações, materiais, preferências, projetos, certificados (servidor),
+     conversas e memória autorizada — merge por updatedAt, sem apagar. */
   if (route === '/api/sync' && req.method === 'GET') {
-    const u = deviceUser(req) || currentUser(req);
+    const u = authUser(req);
     if (!u) return sendJson(req, res, 401, { erro: 'Aparelho não conectado. Pareia pelo código do site.' });
-    return sendJson(req, res, 200, { user: publicUser(u), state: u.state || emptyState(), serverTime: Date.now() });
+    return sendJson(req, res, 200, {
+      ok: true, user: publicUser(u), state: u.state || emptyState(),
+      conversations: (u.conversations || []).map(publicConversation),
+      memory: publicMemory(u), serverTime: Date.now(),
+    });
   }
   if (route === '/api/sync' && req.method === 'PUT') {
-    const u = deviceUser(req) || currentUser(req);
+    const u = authUser(req);
     if (!u) return sendJson(req, res, 401, { erro: 'Aparelho não conectado. Pareia pelo código do site.' });
-    const b = await readBody(req);
-    if (!b.state || typeof b.state !== 'object') return sendJson(req, res, 400, { erro: 'Estado inválido.' });
-    mergeClientState(u, b.state);
+    const b = await readBody(req, 2 * 1024 * 1024);
+    // Aceita {state,...} e também os campos soltos no corpo.
+    const incomingState = b.state && typeof b.state === 'object' ? b.state
+      : (b.profile || b.progress || b.notes || b.createdCourses || b.materials || b.preferences || b.projects || b.saved) ? b : null;
+    if (!incomingState && !Array.isArray(b.conversations) && b.memory === undefined) {
+      return sendJson(req, res, 400, { erro: 'Estado inválido: manda state, conversations ou memory.' });
+    }
+    if (b.memory !== undefined && !applyMemory(u, b.memory)) return sendJson(req, res, 400, { erro: 'Memória inválida (máximo 100 itens de 500 caracteres).' });
+    if (incomingState) mergeClientState(u, incomingState);
+    if (Array.isArray(b.conversations)) mergeConversations(u, b.conversations);
     saveDb();
-    return sendJson(req, res, 200, { ok: true, updatedAt: u.state.updatedAt });
+    return sendJson(req, res, 200, {
+      ok: true, updatedAt: u.state ? u.state.updatedAt : Date.now(), state: u.state,
+      conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u),
+      serverTime: Date.now(),
+    });
+  }
+
+  /* conversas da AXIA no servidor, por conta (sessão ou Bearer) */
+  if (route === '/api/conversations' && req.method === 'GET') {
+    const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 100));
+    const list = [...(u.conversations || [])].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, limit);
+    return sendJson(req, res, 200, { ok: true, conversations: list.map(publicConversation) });
+  }
+  if (route === '/api/conversations' && req.method === 'POST') {
+    const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
+    const b = await readBody(req, 1024 * 1024);
+    const conv = normalizeConversation(u, b, null);
+    if (!conv) return sendJson(req, res, 400, { erro: 'Conversa inválida (máximo 200 mensagens de 8 mil caracteres).' });
+    if (!Array.isArray(u.conversations)) u.conversations = [];
+    if (Array.isArray(u.deletedConversations)) u.deletedConversations = u.deletedConversations.filter(t => t.id !== conv.id);
+    const existing = u.conversations.find(c => c.id === conv.id);
+    if (existing) { // POST com id conhecido = upsert por updatedAt
+      if (!Number(b.updatedAt) || Number(b.updatedAt) >= Number(existing.updatedAt)) Object.assign(existing, conv);
+      saveDb();
+      return sendJson(req, res, 200, { ok: true, conversation: publicConversation(existing) });
+    }
+    u.conversations.unshift(conv);
+    if (u.state) u.state.conversations = u.conversations;
+    saveDb();
+    return sendJson(req, res, 201, { ok: true, conversation: publicConversation(conv) });
+  }
+  const convMatch = route.match(/^\/api\/conversations\/([A-Za-z0-9._-]{1,80})$/);
+  if (convMatch) {
+    const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
+    const conv = (u.conversations || []).find(c => c.id === convMatch[1]);
+    if (!conv) return sendJson(req, res, 404, { erro: 'Conversa não encontrada nesta conta.' });
+    if (req.method === 'GET') return sendJson(req, res, 200, { ok: true, conversation: publicConversation(conv) });
+    if (req.method === 'PUT') {
+      const b = await readBody(req, 1024 * 1024);
+      if (Number(b.updatedAt) && Number(b.updatedAt) < Number(conv.updatedAt)) {
+        return sendJson(req, res, 200, { ok: true, conversation: publicConversation(conv), merged: true, limitation: 'Versão enviada era mais antiga que a do servidor; mantive a mais nova.' });
+      }
+      const updated = normalizeConversation(u, { ...b, id: conv.id }, conv);
+      if (!updated) return sendJson(req, res, 400, { erro: 'Conversa inválida (máximo 200 mensagens de 8 mil caracteres).' });
+      Object.assign(conv, updated, { updatedAt: Date.now() });
+      if (u.state) u.state.conversations = u.conversations;
+      saveDb();
+      return sendJson(req, res, 200, { ok: true, conversation: publicConversation(conv) });
+    }
+    if (req.method === 'DELETE') {
+      u.conversations = u.conversations.filter(c => c.id !== conv.id);
+      if (!Array.isArray(u.deletedConversations)) u.deletedConversations = [];
+      u.deletedConversations = [...u.deletedConversations.filter(t => t.id !== conv.id), { id: conv.id, deletedAt: Date.now() }].slice(-200);
+      if (u.state) u.state.conversations = u.conversations;
+      saveDb();
+      return sendJson(req, res, 200, { ok: true, deleted: conv.id });
+    }
+  }
+
+  /* memória autorizada: só é injetada na AXIA se enabled=true */
+  if (route === '/api/memory' && req.method === 'GET') {
+    const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
+    const memory = publicMemory(u);
+    return sendJson(req, res, 200, { ok: true, memory, enabled: memory.enabled, items: memory.items });
+  }
+  if (route === '/api/memory' && req.method === 'PUT') {
+    const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
+    const b = await readBody(req);
+    const memory = applyMemory(u, b.memory && typeof b.memory === 'object' ? b.memory : b);
+    if (!memory) return sendJson(req, res, 400, { erro: 'Memória inválida (máximo 100 itens de 500 caracteres).' });
+    saveDb();
+    return sendJson(req, res, 200, { ok: true, memory, enabled: memory.enabled, items: memory.items });
   }
 
   /* avaliação final / certificado (só com aprendizagem demonstrada) */
@@ -482,15 +1108,120 @@ async function api(req, res, url) {
     return sendJson(req, res, 200, resultado);
   }
 
-  /* AXIA */
+  /* AXIA — contrato fixo site/Android (ver README).
+     chat: {messages, context:{mode,courseTitle,lessonTitle,goal}, attachments}
+           -> {ok,text,reply,provider,limitation?}  (reply = alias legado) */
+  const axiaRateKey = () => {
+    const u = authUser(req);
+    return 'axia:' + (u ? u.id : ip);
+  };
   if (route === '/api/axia/chat' && req.method === 'POST') {
-    if (!axiaConfigured()) return sendJson(req, res, 503, { erro: 'A AXIA ainda precisa ser ligada no servidor (variáveis AXIA_API_KEY e AXIA_MODEL no Render). O resto do site funciona normalmente.' });
-    if (rateLimited('axia:' + ip, 30, 10 * 60e3)) return sendJson(req, res, 429, { erro: 'Muita conversa de uma vez. Espera um pouquinho.' });
+    if (rateLimited(axiaRateKey(), AXIA_RATE_LIMIT, 10 * 60e3)) return sendJson(req, res, 429, { ok: false, erro: 'Muita conversa de uma vez. Espera um pouquinho.', error: 'rate-limited' });
+    const b = await readBody(req, 8 * 1024 * 1024);
+    const input = validateChatInput(b);
+    if (input.error) return sendJson(req, res, 400, { ok: false, erro: input.error, error: input.error });
+    const u = authUser(req);
+    if (!axiaConfigured()) {
+      const text = fallbackChatText(input.contexto, input.messages, input.attachments);
+      return sendJson(req, res, 200, { ok: true, text, reply: text, provider: 'fallback-local', limitation: axiaLimitation() });
+    }
+    try {
+      const text = await axiaProviderChat(providerMessages(input.contexto, u, input.messages, input.attachments));
+      return sendJson(req, res, 200, { ok: true, text, reply: text, provider: 'axia' });
+    } catch (e) {
+      console.error('[AXIA]', e.message);
+      return sendJson(req, res, e.status || 502, { ok: false, erro: e.message, error: e.message, provider: 'axia', limitation: e.message });
+    }
+  }
+
+  /* stream: mesmo corpo do chat -> SSE {type:delta|done|error,...} */
+  if (route === '/api/axia/stream' && req.method === 'POST') {
+    if (rateLimited(axiaRateKey(), AXIA_RATE_LIMIT, 10 * 60e3)) return sendJson(req, res, 429, { ok: false, erro: 'Muita conversa de uma vez. Espera um pouquinho.', error: 'rate-limited' });
+    const b = await readBody(req, 8 * 1024 * 1024);
+    const input = validateChatInput(b);
+    if (input.error) return sendJson(req, res, 400, { ok: false, erro: input.error, error: input.error });
+    const u = authUser(req);
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
+    });
+    const sendEvent = obj => { if (!res.writableEnded) res.write('data: ' + JSON.stringify(obj) + '\n\n'); };
+    if (!axiaConfigured()) {
+      sendEvent({ type: 'delta', text: fallbackChatText(input.contexto, input.messages, input.attachments) });
+      sendEvent({ type: 'done', provider: 'fallback-local', limitation: axiaLimitation() });
+      return res.end();
+    }
+    const abort = new AbortController();
+    res.on('close', () => { if (!res.writableEnded) abort.abort(); });
+    try {
+      const r = await axiaProviderFetch({
+        messages: providerMessages(input.contexto, u, input.messages, input.attachments),
+        temperature: 0.7, stream: true,
+      }, abort.signal);
+      const ctype = String(r.headers.get('content-type') || '');
+      if (!ctype.includes('text/event-stream')) {
+        // Provedor não fez stream: degrada honestamente com o texto inteiro.
+        const data = await r.json().catch(() => null);
+        const text = data && data.choices && data.choices[0] && data.choices[0].message
+          ? String(data.choices[0].message.content || '') : '';
+        if (!text) throw new AxiaProviderError('O provedor da AXIA respondeu vazio. Tenta de novo.', 502);
+        sendEvent({ type: 'delta', text });
+        sendEvent({ type: 'done', provider: 'axia', limitation: 'O provedor não entregou streaming nesta chamada; a resposta veio de uma vez.' });
+        return res.end();
+      }
+      const reader = r.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '', sawDelta = false;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const data = trimmed.slice(5).trim();
+          if (data === '[DONE]') continue;
+          let parsed; try { parsed = JSON.parse(data); } catch { continue; }
+          const choice = parsed.choices && parsed.choices[0];
+          const delta = choice && ((choice.delta && choice.delta.content) || (choice.message && choice.message.content));
+          if (typeof delta === 'string' && delta) { sawDelta = true; sendEvent({ type: 'delta', text: delta }); }
+        }
+      }
+      if (!sawDelta) throw new AxiaProviderError('O provedor da AXIA não enviou texto no streaming. Tenta de novo.', 502);
+      sendEvent({ type: 'done', provider: 'axia' });
+      return res.end();
+    } catch (e) {
+      if (!res.writableEnded) {
+        sendEvent({ type: 'error', message: e.message || 'A AXIA não conseguiu responder agora.', limitation: e.message || undefined, provider: 'axia' });
+        res.end();
+      }
+      return;
+    }
+  }
+
+  /* visão: {imageDataUrl,question,context:{activity,step,goal}} -> alvo ou null */
+  if (route === '/api/axia/vision' && req.method === 'POST') {
+    if (rateLimited(axiaRateKey(), AXIA_RATE_LIMIT, 10 * 60e3)) return sendJson(req, res, 429, { ok: false, erro: 'Muita conversa de uma vez. Espera um pouquinho.', error: 'rate-limited' });
+    const b = await readBody(req, 8 * 1024 * 1024);
+    const input = validateVisionInput(b);
+    if (input.error) return sendJson(req, res, 400, { ok: false, erro: input.error, error: input.error, target: null, stepComplete: false, confidence: 0 });
+    try {
+      return sendJson(req, res, 200, await axiaVision(authUser(req), input));
+    } catch (e) {
+      console.error('[AXIA vision]', e.message);
+      return sendJson(req, res, e.status || 502, { ok: false, erro: e.message, error: e.message, text: '', target: null, stepComplete: false, confidence: 0, provider: 'axia', limitation: e.message });
+    }
+  }
+
+  /* plano universal: {goal,level?,mode?,timeAvailable?,interests?} */
+  if (route === '/api/learning/plan' && req.method === 'POST') {
+    if (rateLimited(axiaRateKey(), AXIA_RATE_LIMIT, 10 * 60e3)) return sendJson(req, res, 429, { ok: false, erro: 'Muitos planos de uma vez. Espera um pouquinho.', error: 'rate-limited' });
     const b = await readBody(req);
-    const messages = Array.isArray(b.messages) ? b.messages.filter(m => m && ['user', 'assistant'].includes(m.role)).map(m => ({ role: m.role, content: clean(m.content, 4000) })) : [];
-    if (!messages.length) return sendJson(req, res, 400, { erro: 'Manda uma mensagem pra AXIA.' });
-    try { return sendJson(req, res, 200, { reply: await axiaChat(messages, axiaContexto(b.contexto)) }); }
-    catch (e) { console.error('[AXIA]', e.message); return sendJson(req, res, 502, { erro: 'A AXIA não conseguiu responder agora. Tenta de novo em instantes.' }); }
+    const result = await axiaLearningPlan(authUser(req), b);
+    if (result.error) return sendJson(req, res, 400, { ok: false, erro: result.error, error: result.error });
+    return sendJson(req, res, 200, result);
   }
 
   return sendJson(req, res, 404, { erro: 'Não achei esse caminho.' });
@@ -572,7 +1303,7 @@ const server = http.createServer(async (req, res) => {
     else serveStatic(req, res, url);
   } catch (e) {
     console.error('[AXJLearn]', e.message);
-    if (!res.headersSent) sendJson(req, res, 400, { erro: 'Pedido inválido.' });
+    if (!res.headersSent) sendJson(req, res, e.status || 400, { ok: false, erro: e.status === 413 ? 'Pedido grande demais.' : 'Pedido inválido.' });
   }
 });
-server.listen(PORT, () => console.log(`[AXJLearn] no ar na porta ${PORT} · AXIA ${axiaConfigured() ? 'ligada' : 'aguardando variáveis no Render'}`));
+server.listen(PORT, () => console.log(`[AXJLearn] no ar na porta ${PORT} · AXIA ${axiaConfigured() ? 'ligada (' + AXIA_MODEL + ')' : 'fallback-local, falta ' + axiaMissing().join(' e ')} · schema v${SCHEMA_VERSION}`));
