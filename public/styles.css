@@ -98,3 +98,99 @@ body.sem-menu{padding-bottom:28px}
 .privacidade-cartao strong{color:var(--texto)}
 .privacidade-cartao code{color:var(--dourado2)}
 .privacidade-voltar{text-decoration:none}
+
+/* Login flutuante sobre a apresentação: vidro escuro, fundo ainda visível. */
+.modal-fundo.login-fundo{
+  place-items:center;
+  padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));
+  background:
+    radial-gradient(560px 360px at 18% 8%,rgba(214,51,143,.20),transparent 68%),
+    radial-gradient(620px 420px at 88% 92%,rgba(139,77,255,.22),transparent 70%),
+    rgba(13,4,26,.46);
+  backdrop-filter:blur(7px) saturate(1.12);
+  -webkit-backdrop-filter:blur(7px) saturate(1.12);
+  animation:login-fundo-entra .22s ease-out;
+}
+.modal.login-flutuante{
+  position:relative;
+  width:min(520px,100%);
+  max-height:calc(100dvh - 28px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  padding:26px 26px 22px;
+  border-radius:28px;
+  color:var(--texto);
+  background:
+    linear-gradient(155deg,rgba(74,32,125,.78),rgba(27,10,48,.84) 58%,rgba(46,13,66,.80));
+  border:1px solid rgba(246,212,136,.48);
+  box-shadow:
+    0 28px 80px rgba(0,0,0,.58),
+    0 0 0 1px rgba(214,51,143,.18),
+    0 0 44px rgba(139,77,255,.34),
+    inset 0 1px 0 rgba(255,255,255,.16);
+  backdrop-filter:blur(18px) saturate(1.25);
+  -webkit-backdrop-filter:blur(18px) saturate(1.25);
+  animation:login-cartao-entra .26s cubic-bezier(.2,.9,.25,1.15);
+}
+.modal.login-flutuante:before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(120deg,rgba(255,255,255,.13),transparent 34%,transparent 72%,rgba(232,182,76,.10));
+}
+.modal.login-flutuante>*{position:relative}
+.login-fechar{
+  position:absolute!important;top:14px;right:14px;z-index:2;
+  width:42px;height:42px;border-radius:50%;border:1px solid rgba(246,212,136,.42);
+  background:rgba(20,7,38,.52);color:var(--texto);font-size:1.55rem;line-height:1;cursor:pointer;
+  display:grid;place-items:center;backdrop-filter:blur(8px);
+}
+.login-fechar:hover,.login-fechar:focus-visible{border-color:var(--dourado2);box-shadow:0 0 18px rgba(214,51,143,.42);outline:none}
+.login-marca{display:flex;align-items:center;gap:12px;margin:0 52px 20px 0}
+.login-logo{
+  width:72px;height:54px;flex:0 0 auto;display:grid;place-items:center;padding:4px;overflow:hidden;
+  border-radius:16px;background:linear-gradient(160deg,#fffdf6,#fff1d6);border:2px solid var(--dourado);
+  box-shadow:0 0 24px rgba(232,182,76,.42),inset 0 0 0 1px rgba(214,51,143,.18);
+}
+.login-logo img{width:100%;height:100%;object-fit:contain;display:block}
+.login-marca strong{
+  display:block;font-size:1.38rem;letter-spacing:.02em;
+  background:linear-gradient(90deg,var(--dourado2),#ff7ac3,var(--roxo));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.login-marca small{color:var(--suave);font-weight:600}
+.modal.login-flutuante h2{font-size:clamp(1.55rem,6vw,2rem);line-height:1.12;margin:0 0 8px}
+.modal.login-flutuante .sub{color:#e2d4fb}
+.modal.login-flutuante .google-area{margin-top:18px}
+.modal.login-flutuante .google-area>div{max-width:100%}
+.modal.login-flutuante label{color:#fff3d6}
+.modal.login-flutuante input[type=text],
+.modal.login-flutuante input[type=email],
+.modal.login-flutuante input[type=password]{
+  background:rgba(13,5,28,.46);border-color:rgba(205,185,236,.42);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(8px);
+}
+.modal.login-flutuante input:focus{
+  outline:none;border-color:var(--dourado2);
+  box-shadow:0 0 0 3px rgba(214,51,143,.22),0 0 20px rgba(139,77,255,.28);
+}
+.modal.login-flutuante input::placeholder{color:rgba(226,212,251,.62)}
+.login-acoes{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}
+.login-acoes .btn{min-height:50px}
+.login-entrar{
+  color:#fff;background:linear-gradient(90deg,var(--roxo),var(--magenta) 58%,#e8873a);
+  box-shadow:0 12px 30px rgba(214,51,143,.34),inset 0 1px 0 rgba(255,255,255,.28);
+}
+.modal.login-flutuante .btn.secundario{background:rgba(255,255,255,.055);backdrop-filter:blur(8px)}
+.login-privacidade{margin:16px 0 0;text-align:center;font-size:.92rem}
+@keyframes login-fundo-entra{from{opacity:0}to{opacity:1}}
+@keyframes login-cartao-entra{from{opacity:0;transform:translateY(18px) scale(.975)}to{opacity:1;transform:none}}
+@media(max-width:560px){
+  .modal-fundo.login-fundo{padding-left:10px;padding-right:10px}
+  .modal.login-flutuante{border-radius:24px;padding:22px 18px 18px;max-height:calc(100dvh - 20px)}
+  .login-logo{width:62px;height:47px;border-radius:14px}
+  .login-marca strong{font-size:1.22rem}
+  .login-acoes{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  .modal-fundo.login-fundo,.modal.login-flutuante{animation:none}
+}

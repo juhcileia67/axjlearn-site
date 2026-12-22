@@ -24,15 +24,23 @@ async function api(path, opts){
 const doneCount = () => Object.values(state.progress).filter(v => v === 'done').length;
 const xp = () => doneCount() * 50 + state.saved.length * 5;
 
-function modal(html){
+function modal(html, variante){
   if (!String(html || '').trim()) { closeModal(); return; }
-  $('#modalCaixa').innerHTML = html;
-  $('#modalFundo').hidden = false;
+  const fundo = $('#modalFundo'), caixa = $('#modalCaixa');
+  fundo.classList.toggle('login-fundo', variante === 'login');
+  caixa.classList.toggle('login-flutuante', variante === 'login');
+  caixa.setAttribute('aria-label', variante === 'login' ? 'Entrar ou criar conta no AXJLearn' : 'Janela do AXJLearn');
+  caixa.innerHTML = html;
+  fundo.hidden = false;
   document.body.classList.add('modal-aberto');
 }
 function closeModal(){
-  $('#modalFundo').hidden = true;
-  $('#modalCaixa').innerHTML = '';
+  const fundo = $('#modalFundo'), caixa = $('#modalCaixa');
+  fundo.hidden = true;
+  fundo.classList.remove('login-fundo');
+  caixa.classList.remove('login-flutuante');
+  caixa.removeAttribute('aria-label');
+  caixa.innerHTML = '';
   document.body.classList.remove('modal-aberto');
 }
 let toastTimer = null;
@@ -350,7 +358,8 @@ async function initGoogleButton(){
     await loadGoogleScript();
     if (!googleInitialized) { google.accounts.id.initialize({ client_id: clientId, callback: handleGoogleCredential, auto_select: false, cancel_on_tap_outside: true }); googleInitialized = true; }
     area.innerHTML = '<div id="googleBtn"></div>';
-    google.accounts.id.renderButton($('#googleBtn'), { type:'standard', theme:'outline', size:'large', text:'continue_with', shape:'pill', logo_alignment:'left', locale:'pt-BR', width: 320 });
+    const larguraGoogle = Math.max(240, Math.min(360, Math.floor(area.clientWidth || 320)));
+    google.accounts.id.renderButton($('#googleBtn'), { type:'standard', theme:'outline', size:'large', text:'continue_with', shape:'pill', logo_alignment:'left', locale:'pt-BR', width: larguraGoogle });
   } catch {
     area.innerHTML = '<div class="aviso erro">Não consegui carregar o botão do Google agora. Entra com e-mail e senha ou tenta de novo.</div>';
   }
@@ -395,25 +404,30 @@ async function showReturnToApp(pairing){
 function openAccount(modoInicial){
   if (user) {
     if (fromApp) { showReturnToApp(null); return; }
-    modal(`<h2>Minha conta</h2><p class="sub">${esc(user.name)}<br>${esc(user.email)}</p>
-    <div class="acoes"><button class="btn" id="sair">Sair da conta</button>
+    modal(`<button class="login-fechar" type="button" onclick="closeModal()" aria-label="Fechar">×</button>
+    <div class="login-marca"><span class="login-logo"><img src="/assets/logo-axjlearn.jpg" alt="Símbolo do AXJLearn"></span><span><strong>AXJLearn</strong><small>Cursos Livres · AXIA</small></span></div>
+    <h2>Minha conta</h2><p class="sub">${esc(user.name)}<br>${esc(user.email)}</p>
+    <div class="acoes login-acoes"><button class="btn" id="sair">Sair da conta</button>
     <button class="btn secundario" onclick="closeModal()">Fechar</button></div>
-    <p class="sub" style="margin-top:14px"><a href="/privacidade">Política de Privacidade</a></p>`);
+    <p class="sub login-privacidade"><a href="/privacidade">Política de Privacidade</a></p>`, 'login');
     $('#sair').onclick = async () => { await api('/api/auth/logout', { method:'POST', body:'{}' }).catch(()=>{}); user = null; view = 'apresentacao'; updateContaBtn(); closeModal(); render(); toast('Tu saiu. Até já 💜'); };
     return;
   }
-  modal(`<h2>Entrar no AXJLearn</h2><p class="sub">Conta gratuita, sem pagamento. Serve pra salvar teu progresso e ligar site e celular.</p>
+  modal(`<button class="login-fechar" type="button" onclick="closeModal()" aria-label="Fechar login">×</button>
+  <div class="login-marca"><span class="login-logo"><img src="/assets/logo-axjlearn.jpg" alt="Símbolo do AXJLearn"></span><span><strong>AXJLearn</strong><small>Cursos Livres · AXIA</small></span></div>
+  <h2>${modoInicial === 'register' ? 'Criar tua conta grátis' : 'Entrar no AXJLearn'}</h2>
+  <p class="sub">Conta gratuita, sem pagamento. Serve pra salvar teu progresso e ligar site e celular.</p>
   <div id="googleArea" class="google-area"><p class="sub">Carregando Entrar com Google…</p></div>
   <div class="divisor"><span>ou com e-mail e senha</span></div>
   <form id="formConta">
-    <label for="nome">Nome (só pra criar conta)</label><input id="nome" type="text" autocomplete="name">
-    <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required>
-    <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required minlength="8">
+    <label for="nome">Nome (só pra criar conta)</label><input id="nome" type="text" autocomplete="name" placeholder="Teu nome">
+    <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required placeholder="seu@email.com">
+    <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required minlength="8" placeholder="Tua senha">
     <div id="contaErro"></div>
-    <div class="acoes"><button class="btn" type="submit" data-modo="login">Entrar</button>
+    <div class="acoes login-acoes"><button class="btn login-entrar" type="submit" data-modo="login">Entrar</button>
     <button class="btn secundario" type="submit" data-modo="register">Criar conta grátis</button></div>
   </form>
-  <p class="sub" style="margin-top:14px">Ao entrar, tu concorda com a <a href="/privacidade">Política de Privacidade</a>.</p>`);
+  <p class="sub login-privacidade">Ao entrar, tu concorda com a <a href="/privacidade">Política de Privacidade</a>.</p>`, 'login');
   initGoogleButton();
   let modo = modoInicial === 'register' ? 'register' : 'login';
   setTimeout(() => { const campo = modo === 'register' ? $('#nome') : $('#email'); if (campo) campo.focus(); }, 60);
