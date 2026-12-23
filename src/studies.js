@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
+const { generatedMetaErrors } = require('./content/anti-meta');
 
 const COLLECTIONS = ['formations', 'subjects', 'events', 'grades', 'materials', 'projects', 'reviews', 'mastery', 'artifacts', 'goals', 'sessions'];
 const LIMITS = { formations: 30, subjects: 300, events: 2000, grades: 2000, materials: 500, projects: 200, reviews: 1000, mastery: 1000, artifacts: 300, goals: 200, sessions: 1000 };
@@ -917,7 +918,7 @@ function createStudies(deps) {
         'Disciplina: ' + (ctx.subjectName || 'não informada') + '. Material: ' + (ctx.materialTitle || 'nenhum') +
         '. Projeto: ' + (ctx.projectTitle || 'nenhum') + '. Pedido da pessoa: ' + (prompt || ACTIONS[action]) + '. ' +
         'REGRA: em estudo, exercício, simulado, questionário e trabalho avaliado, NUNCA entregue a resposta pronta nem escreva o trabalho pela pessoa: gere perguntas/dicas/estrutura e peça a tentativa. ' +
-        'Resumo, aula, mapa, flashcards e diagrama podem ensinar o conteúdo do material. Nunca invente citação, autor, ano ou referência: para fontes, indique apenas termos de busca. ' +
+        'Resumo, aula, mapa, flashcards e diagrama ensinam o conteúdo do material com conceito explicado e exemplo prático do tema. Proibido texto meta sobre Muse, desenvolvimento/planejamento da plataforma, etapas internas, estrutura/roteiro ou promessa do que será ensinado. Nunca invente citação, autor, ano ou referência: para fontes, indique apenas termos de busca. ' +
         'Admita incerteza. Responda SOMENTE com JSON válido: {"title":"...","text":"...","items":["..."],' +
         '"flashcards":[{"front":"...","back":"..."}],"questions":[{"prompt":"...","hint":"...","options":["..."]}],' +
         '"nodes":[{"label":"...","children":["..."]}],"edges":[{"from":"...","to":"...","label":"..."}]}. ' +
@@ -935,6 +936,7 @@ function createStudies(deps) {
         const parsed = deps.parseJsonObject(raw);
         if (!parsed || typeof parsed !== 'object') throw new Error('formato');
         content = sanitizeArtifactContent(parsed);
+        if (generatedMetaErrors(content).length) throw new Error('texto meta rejeitado');
         if (action === 'mapa' || action === 'diagrama') {
           content.svg = buildSvg(topic || ctx.materialTitle || ACTIONS[action], content.nodes, content.edges);
         }

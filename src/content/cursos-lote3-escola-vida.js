@@ -10,9 +10,9 @@ module.exports = [
   desc: 'Números, frações, porcentagem, medidas, equação simples e gráfico, explicados devagar e com contas da vida real, sem vergonha de perguntar o básico.',
   ementa: 'Curso completo para quem trava na matemática e quer destravar de verdade: o que os números significam e como somar, subtrair, multiplicar e dividir com segurança; fração e número decimal como duas escritas da mesma ideia; porcentagem e regra de três para desconto, receita e preço; medida, perímetro, área e volume para casa, compra e obra pequena; equação simples para descobrir o valor que falta e leitura de gráfico para não cair em manchete torta. Cada aula resolve uma conta completa passo a passo e mostra onde aquilo aparece no dia a dia.',
   objetivos: ['Somar, subtrair, multiplicar e dividir entendendo o que cada operação faz, sem depender só de decorar', 'Ler fração e decimal como partes de um todo e converter um no outro', 'Calcular porcentagem de desconto, aumento e parte de um valor sem se perder', 'Usar regra de três em receita, preço e tempo de trabalho', 'Medir comprimento, área e volume de coisas reais com a unidade certa', 'Resolver equação simples e ler gráfico de barras e de linha com calma'],
-  pre: ['nenhum — começa do zero, só precisa saber contar'],
-  cargaHoras: 18, refs: ['openstax-math', 'khan-academy', 'wikilivros'],
-  keywords: ['matemática', 'frações', 'porcentagem', 'regra de três', 'área', 'equação', 'gráfico', 'começando do zero'],
+  pre: ['saber contar; padrões, sequências e dedução antes das operações estão em Raciocínio Lógico Básico'],
+  cargaHoras: 18, refs: ['bncc', 'obmep', 'ibge-educa', 'openstax-math', 'khan-academy', 'wikilivros'],
+  keywords: ['fundamentos', 'matemática básica', 'matematica basica', 'matemática', 'frações', 'porcentagem', 'regra de três', 'área', 'equação', 'gráfico', 'começando do zero'],
   modules: [
     M('Números e operações', 'O chão de tudo: o que o número quer dizer e as quatro operações sem medo.', [
       L({ t: 'O que um número quer dizer: contar, medir e comparar', m: 30,

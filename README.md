@@ -664,3 +664,58 @@ de busca sem coleta). Candidato de curadoria nunca vira aula sem revisão.
   Botão/redirecionamento nunca conta como integração. Etapas 4–6.
 - **23 — Publicação contínua:** incrementos funcionais testados reportados
   um a um para publicar no GitHub/Render, sem segurar tudo até o fim da etapa.
+
+## Catálogo por etapas, anti-meta e fontes prioritárias
+
+Produção do catálogo permanente por etapas, concluindo/revisando/testando
+cada uma antes da próxima: 1 Fundamentos (alfabetização, leitura/escrita,
+português básico, matemática básica, interpretação, raciocínio lógico),
+2 Educação básica, 3 Intermediária/avançada e ENEM/vestibular, 4 Idiomas,
+5 Vida prática, 6 Profissional, 7 Especializados. Curso já publicado de
+etapa posterior não finge etapa anterior concluída; catálogo é ordenado e
+filtrável por etapa/nível. Qualidade antes de quantidade.
+
+**Anti-meta (correção da Juciléia):** instrução interna de
+desenvolvimento/planejamento nunca vira conteúdo educacional. Aula ensina
+o assunto, com conceito, exemplo prático do tema, prática específica,
+exercícios e referências — nunca estrutura/roteiro/promessa do que será
+ensinado, nem texto sobre Muse/plataforma/etapas internas. Validação em
+`src/content/anti-meta.js` + `builder.js` (catálogo) e rejeição na geração
+da AXIA (plano, aula/projeto/trilha da Parte 2 e artefatos de Meus
+Estudos): material gerado curto, sem exemplo ou com meta é recusado e cai
+para alternativa honesta marcada como limitada.
+
+Fontes prioritárias registradas por aula com origem, link, licença e data
+de conferência: BNCC, MEC, Portal do Professor, eduCAPES, Domínio
+Público, Khan Academy, OBMEP/Portal da Matemática, INEP; acadêmicas
+SciELO, BDTD, OpenStax, universidades e artigos/livros autorizados;
+complementares IBGE Educa, governo, bibliotecas digitais e REA. Google
+Acadêmico/Books só descoberta respeitando limites. Curadoria em 11 passos:
+assunto/público → objetivos/progressão → pesquisa → verificação → seleção
+→ organização → produção didática → exemplos/atividades → revisão →
+armazenamento com referências → atualização. A tela de fontes mostra
+disponibilidade, confiabilidade, licença e integração real de cada fonte,
+sem simular integração.
+
+Lote de 16 cursos de etapas posteriores já escrito localmente
+(`cursos-lote4-*.js`) fica **retido**, fora do catálogo publicado, até a
+etapa de cada um chegar e passar por nova revisão.
+
+## “Mãe, como faz?” e proteção
+
+Seção independente do catálogo, acolhimento sem julgamento para crianças,
+adolescentes e adultos: higiene/cuidados, puberdade/corpo,
+alimentação/culinária, organização/casa, documentos/serviços, primeiro
+emprego, dinheiro/responsabilidades, relacionamentos/convivência,
+emoções/dificuldades e direitos/proteção/segurança. Dúvida se resolve sem
+curso inteiro, com passo a passo prático.
+
+Painel de ajuda na tela Vida real: 190 (perigo agora), Ligue 180 e
+WhatsApp oficial (61) 99610-0180, Disque 100 e WhatsApp oficial
+(61) 99611-0100, saída rápida discreta (troca a página; não apaga
+histórico), contatos de confiança guardados só no aparelho, localização
+somente com autorização e sem envio automático, orientação para ativar o
+SOS nativo do Android. Sem promessa de sigilo absoluto, atendimento humano
+próprio ou acionamento automático; não substitui profissionais/emergência.
+SOS avançado só em etapa específica com pesquisa de
+segurança/privacidade/validação.

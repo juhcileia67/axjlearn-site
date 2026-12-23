@@ -17,6 +17,7 @@
    Merge por id/updatedAt + tombstones; campos do servidor (modos gerados,
    gabaritos, notas de correção/verificação) não são forjáveis via sync. */
 const crypto = require('crypto');
+const { generatedMetaErrors } = require('./content/anti-meta');
 
 const COLLECTIONS = ['lessons', 'projects', 'trails'];
 const LIMITS = { lessons: 200, projects: 100, trails: 100, projectSteps: 60, projectEntries: 300, trailNodes: 120 };
@@ -481,10 +482,9 @@ function createParte2(deps) {
   function fallbackModeContent(lesson, user, mode) {
     const base = lessonBase(lesson, user);
     const T = lesson.title, topic = lesson.topic;
-    const semConteudo = 'Sem a IA ligada e sem texto de material nesta aula, este modo é uma estrutura guiada a partir do assunto — não é uma aula de conteúdo completa inventada. Com AXIA_API_KEY + AXIA_MODEL no servidor, a AXIA gera o conteúdo de verdade; ou cola um material/texto na aula que eu monto a partir dele.';
     const introBase = base.hasContent
-      ? 'Aula montada a partir do teu conteúdo (organização local, sem IA): ' + T + '.'
-      : 'Aula estruturada sobre ' + topic + ' (organização local, sem IA). ' + semConteudo;
+      ? (base.top[0] || T)
+      : 'Pergunta de partida sobre ' + topic + ': o que acontece, por que acontece e como você reconhece isso numa situação concreta? Responda com um exemplo antes de seguir.';
     const reinforcement = base.difficulties.map(d =>
       'Reforço do teu radar/perfil: cuidado especial com “' + d + '” — pratica devagar, com a AXIA guiando, sem resposta na lata.');
     const parts = base.concepts.length ? base.concepts : ['O mapa de ' + topic, 'Ideias-base', 'Primeiro contato prático', 'Erros comuns', 'Autonomia'];
@@ -527,7 +527,7 @@ function createParte2(deps) {
         imagePrompt: 'Ilustração clara e simples de “' + n.label + '” dentro de ' + topic + ', sem texto na imagem.',
         altText: 'Diagrama de ' + n.label + ' ligado a ' + T + '.',
       }));
-      content.items = ['O diagrama (SVG) foi gerado no servidor a partir da estrutura da aula. Imagem fotográfica/arte nova não é gerada aqui sem IA de imagem — os imagePrompt/altText ficam prontos pra UI usar.'];
+      content.items = parts.map(p => p + ': observe a ligação com ' + topic + ' e dê um exemplo concreto.');
     } else if (mode === 'visual-interativo') {
       content.cards = parts.map((p, i) => ({
         id: 'cartao-' + (i + 1), title: p,
@@ -544,7 +544,7 @@ function createParte2(deps) {
         'Pra fechar: explica ' + topic + ' com tuas palavras, em voz alta. Se travar, volta um trecho — sem vergonha.',
       ];
       content.script = linhas.map((text, i) => ({ id: 'trecho-' + (i + 1), text, pauseMs: i === 0 ? 400 : 700, emphasis: '' }));
-      content.items = ['Roteiro pra voz (TTS) do navegador/aparelho: o servidor não gera arquivo de áudio aqui. A UI lê script[].text em ordem, respeitando pauseMs.'];
+      content.items = linhas.slice(0, 5);
     } else if (mode === 'conversa') {
       content.questions = [
         { id: 'pergunta-1', prompt: 'O que tu já sabe ou já tentou sobre ' + topic + ', mesmo incompleto?', hint: 'Vale chute fundamentado: a AXIA guia a partir daí.' },
@@ -554,7 +554,7 @@ function createParte2(deps) {
         })),
         { id: 'pergunta-final', prompt: 'O que ainda ficou confuso em ' + topic + '? Me mostra tua tentativa que eu guio com dica, sem resposta na lata.', hint: '' },
       ];
-      content.items = ['Usa o bubbleContext da aula no POST /api/axia/chat (mode:"curso"): a AXIA conversa guiando, sem entregar resposta pronta.'];
+      content.items = ['Responda uma pergunta por vez, sempre com um exemplo de ' + topic + '.'];
     } else if (mode === 'demonstracao-pratica' || mode === 'projeto-orientado') {
       const projeto = mode === 'projeto-orientado';
       content.steps = [
@@ -565,14 +565,14 @@ function createParte2(deps) {
           observe: 'O que tu já tem e o que falta.', check: 'Tu consegue dizer, em uma frase, o que vai fazer?', caution: '', minutes: 5 },
         ...parts.slice(0, 4).map((p, i) => ({
           id: 'passo-' + (i + 2), title: (projeto ? 'Constrói: ' : 'Faz junto: ') + p,
-          instruction: 'Aplica “' + p + '” na prática, um pedaço de cada vez. Se travar, chama a bolha da AXIA com o bubbleContext da aula e mostra onde parou — ela guia sem fazer por ti.',
+          instruction: 'Aplica “' + p + '” numa situação concreta de ' + topic + ', um pedaço de cada vez, e registra o resultado observado.',
           observe: 'O que mudou depois deste passo?', check: 'Consegue repetir sem olhar o passo a passo?', caution: reinforcement[0] || '', minutes: 10,
         })),
         { id: 'passo-final', title: 'Confere e registra',
           instruction: 'Compara o resultado com o objetivo, anota um erro e uma melhoria, e marca teu progresso na aula.',
           observe: 'O que ficou bom e o que ainda não?', check: 'Tu demonstraria isso pra outra pessoa?', caution: '', minutes: 5 },
       ];
-      if (projeto) content.items = ['Pra virar projeto de verdade (etapas, anexos, feedback e verificação), cria em Aprender Fazendo: POST /api/parte2/projects com o mesmo objetivo.'];
+      if (projeto) content.items = ['Guarde foto, texto ou registro de cada tentativa e compare o antes com o depois.'];
     } else if (mode === 'flashcards') {
       const cards = [];
       for (const s of base.sentences) {
@@ -587,7 +587,7 @@ function createParte2(deps) {
     } else if (mode === 'simulacao') {
       content.simulation = {
         scenario: 'Simulação guiada de ' + topic + ': tu decide, observa a consequência e reflete antes de fazer de verdade. ' +
-          (base.hasContent ? base.top[0] || '' : 'Sem IA, o cenário é estrutural: as decisões são as típicas de quem está começando em ' + topic + '.'),
+          (base.hasContent ? base.top[0] || '' : 'As decisões são as típicas de quem está começando em ' + topic + '.'),
         variables: parts.slice(0, 3).map((p, i) => ({
           id: 'var-' + (i + 1), name: p, description: 'Como “' + p + '” está nesta rodada da simulação.',
           options: [
@@ -614,7 +614,7 @@ function createParte2(deps) {
     }
     const exercises = mode === 'exercicios' ? fallbackExercises(lesson, base) : [];
     if (mode === 'exercicios') {
-      content.items = ['Tenta tudo primeiro, usa as dicas e só depois manda corrigir: POST /api/parte2/lessons/:id/exercises/grade. O gabarito fica no servidor; a correção mostra acerto/erro e dica, sem entregar a resposta.'];
+      content.items = ['Tente cada exercício antes de abrir a dica e justifique sua resposta com um exemplo.'];
       content.questions = exercises.map(ex => ({ id: ex.id, prompt: ex.prompt, hint: ex.hint }));
     }
     const { content: sanitized, exercises: cleanEx } = sanitizeModeContent({ ...content, exercises }, mode, T);
@@ -638,7 +638,7 @@ function createParte2(deps) {
         (lesson.goal ? '. Objetivo da pessoa: ' + lesson.goal : '') +
         (lesson.level ? '. Nível: ' + lesson.level : '') +
         (base.difficulties.length ? '. Dificuldades conhecidas a reforçar com cuidado: ' + base.difficulties.join('; ') : '') +
-        '. Vale qualquer assunto; exemplos são só exemplos. Em exercício, NUNCA exponha gabarito fora do campo answerIndex/acceptedAnswers (o servidor remove antes de entregar). ' +
+        '. Vale qualquer assunto; exemplos são só exemplos. Ensine o assunto: conceito explicado, exemplo prático do tema, progressão e exercício. Proibido texto meta sobre Muse, desenvolvimento/planejamento da plataforma, etapas internas, estrutura/roteiro ou promessa do que será ensinado. Em exercício, NUNCA exponha gabarito fora do campo answerIndex/acceptedAnswers. ' +
         'Responda SOMENTE com JSON válido: {"title":"...","intro":"...","objectives":["..."],"concepts":["..."],"estimatedMinutes":15,' +
         '"sections":[{"heading":"...","paragraphs":["..."],"bullets":["..."],"checkQuestion":"..."}],' +
         '"items":["..."],"steps":[{"title":"...","instruction":"...","observe":"...","check":"...","caution":"...","minutes":10}],' +
@@ -663,6 +663,7 @@ function createParte2(deps) {
         if (!parsed || typeof parsed !== 'object') throw new Error('formato');
         ({ content, exercises } = sanitizeModeContent(parsed, mode, lesson.title));
         if (!modeHasSubstance(mode, content, exercises)) throw new Error('sem substância');
+        if (generatedMetaErrors({ content, exercises }).length) throw new Error('texto meta rejeitado');
         provider = 'axia';
       } catch (e) {
         ({ content, exercises } = fallbackModeContent(lesson, user, mode));
@@ -877,7 +878,7 @@ function createParte2(deps) {
       (project.area ? '. Área: ' + project.area : '') + (project.level ? '. Nível: ' + project.level : '') +
       (project.constraints ? '. Restrições: ' + project.constraints : '') +
       (project.materialsAvailable.length ? '. Materiais disponíveis: ' + project.materialsAvailable.join(', ') : '') +
-      '. Vale qualquer área. Etapas executáveis no mundo real, com conceitos aprendidos em cada uma e conferência observável. ' +
+      '. Vale qualquer área. Etapas executáveis no mundo real, com conceitos do tema explicados, exemplo prático e conferência observável. Proibido texto meta sobre Muse, plataforma, etapas internas ou promessas futuras. ' +
       'Segurança primeiro: se houver risco (eletricidade, altura, químico, saúde etc.), a etapa manda parar e buscar orientação profissional. ' +
       'Responda SOMENTE com JSON válido: {"steps":[{"title":"...","description":"...","concepts":["..."],"materials":["..."],"check":"..."}],"concepts":["..."]}.';
     try {
@@ -888,7 +889,7 @@ function createParte2(deps) {
       const parsed = deps.parseJsonObject(raw);
       const steps = parsed && Array.isArray(parsed.steps)
         ? parsed.steps.slice(0, LIMITS.projectSteps).map((s, i) => sanitizeStep({ ...s, order: i }, i)).filter(Boolean) : [];
-      if (steps.length < 2) throw new Error('formato');
+      if (steps.length < 2 || generatedMetaErrors({ steps, concepts: parsed.concepts }).length) throw new Error('formato ou texto meta');
       project.steps = steps;
       project.concepts = strList(parsed.concepts, 40, 200);
       project.provider = 'axia'; project.limitation = '';
@@ -1116,7 +1117,7 @@ function createParte2(deps) {
       (profile && profile.difficulties.length ? '. Dificuldades conhecidas: ' + profile.difficulties.join('; ') : '') +
       (radar.length ? '. Radar de dificuldades: ' + radar.map(r => r.topic + ' (gravidade ' + r.severity + ')').join('; ') : '') +
       '. Nós de tipos variados (curso, conhecimento, atividade, projeto, pratica, revisao, avaliacao), com caminhos alternativos ' +
-      '(mesmo alternativeGroup = escolher um) e reforço pras dificuldades. Vale qualquer objetivo. ' +
+      '(mesmo alternativeGroup = escolher um) e reforço pras dificuldades. Vale qualquer objetivo. Cada nó ensina/pratica o tema com exemplo concreto; proibido texto meta sobre Muse, plataforma, etapas internas ou promessa do que será ensinado. ' +
       'Responda SOMENTE com JSON válido: {"nodes":[{"title":"...","type":"conhecimento","topic":"...","description":"...","estimatedMinutes":60,"alternativeGroup":""}]}.';
     try {
       const raw = await deps.axiaProviderChat([
@@ -1126,7 +1127,7 @@ function createParte2(deps) {
       const parsed = deps.parseJsonObject(raw);
       const nodes = parsed && Array.isArray(parsed.nodes)
         ? parsed.nodes.slice(0, LIMITS.trailNodes).map((n, i) => sanitizeTrailNode({ ...n, order: i, source: 'axia' }, i)).filter(Boolean) : [];
-      if (nodes.length < 3) throw new Error('formato');
+      if (nodes.length < 3 || generatedMetaErrors(nodes).length) throw new Error('formato ou texto meta');
       trail.nodes = nodes;
       trail.provider = 'axia'; trail.limitation = '';
     } catch (e) {

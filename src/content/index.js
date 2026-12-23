@@ -23,10 +23,58 @@ const SPECS = [
   ...require('./cursos-lote3-negocios'),
   ...require('./cursos-lote3-idioma-arte'),
   ...require('./cursos-lote3-escola-vida'),
+  ...require('./cursos-etapa1-fundamentos'),
 ];
 /* Cursos completos de áreas diferentes liberados para validação da qualidade
    antes de expandir o catálogo inteiro. Os demais publicados são minicursos
    rotulados como minicurso — extensão honesta, sem fingir curso completo. */
+/* Catálogo permanente por etapas (qualidade > quantidade): curso de etapa
+   posterior publicado não significa etapa anterior concluída. */
+const ETAPAS = {
+  1: 'Etapa 1 · Fundamentos', 2: 'Etapa 2 · Educação básica',
+  3: 'Etapa 3 · Intermediária e avançada', 4: 'Etapa 4 · Idiomas',
+  5: 'Etapa 5 · Vida prática', 6: 'Etapa 6 · Profissional',
+  7: 'Etapa 7 · Especializados',
+};
+const ETAPA_POR_CURSO = {
+  'lingua-portuguesa': 1,
+  'matematica-zero': 1,
+  'alfabetizacao-leitura-escrita': 1,
+  'raciocinio-logico-basico': 1,
+  'escrita': 2,
+  'historia-brasil': 2,
+  'escolar-ciencias': 2,
+  'desenho-zero': 2,
+  'historia-geral': 2,
+  'escolar-redacao': 2,
+  'enem-matematica': 3,
+  'concursos-portugues': 3,
+  'filosofia-e-sociedade': 3,
+  'matematica-avancada': 3,
+  'concursos-matematica': 3,
+  'ingles-dia': 4,
+  'espanhol-zero': 4,
+  'ingles-conversa': 4,
+  'dinheiro-controle': 5,
+  'culinaria-basica': 5,
+  'primeiros-socorros': 5,
+  'cotidiano-documentos': 5,
+  'psicologia-dia': 5,
+  'financas-pessoais': 5,
+  'celular-sem-medo': 5,
+  'gastronomia-casa': 5,
+  'maquiagem': 5,
+  'musica-violao': 5,
+  'sobrancelhas': 6,
+  'marketing-digital': 6,
+  'marketing-conteudo': 6,
+  'financas-negocio': 6,
+  'confeitaria': 6,
+  'beleza-cilios': 6,
+  'tecnologia-planilhas': 6,
+  'costura-do-zero': 6,
+};
+const etapaDe = id => ETAPA_POR_CURSO[id] || 7;
 const VALIDATION_IDS = ['programacao-zero', 'fotografia-com-celular', 'streaming-e-lives', 'ia-no-dia-a-dia', 'lingua-portuguesa'];
 
 const COURSES = SPECS.map(spec => {
@@ -34,6 +82,8 @@ const COURSES = SPECS.map(spec => {
   course.validationErrors = validateCourse(course);
   course.status = course.validationErrors.length ? 'rascunho' : 'publicado';
   course.validacao = VALIDATION_IDS.includes(course.id);
+  course.etapa = etapaDe(course.id);
+  course.etapaRotulo = ETAPAS[course.etapa];
   return course;
 });
 const byId = id => COURSES.find(c => c.id === id) || null;
@@ -97,6 +147,7 @@ function summary(course, user) {
   return {
     id: course.id, title: course.title, area: course.area, level: course.level,
     formato: course.formato, formatoRotulo: course.formatoRotulo, validacao: course.validacao,
+    etapa: course.etapa, etapaRotulo: course.etapaRotulo,
     status: course.status, description: course.desc, desc: course.desc,
     syllabus: course.syllabus, objectives: course.objectives,
     prerequisites: course.prerequisites, workloadHours: course.workloadHours,
@@ -336,4 +387,4 @@ function createContentApi({ clean, saveDb }) {
     emptyContent, summary, detail, publicFinal, gradeFinal, progressOf };
 }
 
-module.exports = { createContentApi, COURSES, VALIDATION_IDS, byId };
+module.exports = { createContentApi, COURSES, VALIDATION_IDS, byId, ETAPAS, etapaDe };

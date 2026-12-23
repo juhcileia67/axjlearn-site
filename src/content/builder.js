@@ -11,8 +11,9 @@
    Nada aqui inventa fonte: referência externa é apoio verificável com
    autor/origem/licença; o texto das aulas é autoral AXJLearn. */
 const crypto = require('crypto');
+const { META_PATTERNS } = require('./anti-meta');
 
-const CONTENT_VERSION = '2026-12-23.4';
+const CONTENT_VERSION = '2026-12-23.5';
 const UPDATED_AT = '2026-12-23';
 const AUTHOR = 'AXJ Creative — conteúdo autoral AXJLearn';
 const OWN_LICENSE = 'Conteúdo próprio AXJLearn (uso dentro da plataforma); referências externas seguem a licença indicada em cada uma';
@@ -51,6 +52,7 @@ const REFERENCES = {
   'openstax-humanities': REF('openstax-humanities', 'OpenStax — livros abertos de humanidades', 'OpenStax, Rice University', 'OpenStax', 'https://openstax.org/subjects/humanities', 'CC BY 4.0 (conferir o livro)', 'livro aberto de apoio com atribuição'),
   'openstax-social': REF('openstax-social', 'OpenStax — livros abertos de ciências sociais', 'OpenStax, Rice University', 'OpenStax', 'https://openstax.org/subjects/social-sciences', 'CC BY 4.0 (conferir o livro)', 'livro aberto de apoio com atribuição'),
   'inep-enem': REF('inep-enem', 'ENEM — Inep (site oficial)', 'Instituto Nacional de Estudos e Pesquisas Educacionais Anísio Teixeira', 'Governo Federal — Inep', 'https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/enem', 'referência oficial — sem reutilização presumida', 'só referência/link oficial (datas, edital, provas anteriores)'),
+  'bncc': REF('bncc', 'Base Nacional Comum Curricular — BNCC', 'Ministério da Educação', 'Governo Federal — MEC', 'https://basenacionalcomum.mec.gov.br/', 'referência oficial — sem reutilização presumida', 'referência curricular adaptada por idade e nível; só referência/link oficial'),
   'mec': REF('mec', 'Ministério da Educação — site oficial', 'Ministério da Educação', 'Governo Federal — MEC', 'https://www.gov.br/mec/pt-br', 'referência oficial — sem reutilização presumida', 'só referência/link oficial'),
   'banco-central': REF('banco-central', 'Cidadania Financeira — Banco Central', 'Banco Central do Brasil', 'Banco Central do Brasil', 'https://www.bcb.gov.br/cidadaniafinanceira', 'referência oficial — sem reutilização presumida', 'só referência/link oficial de educação financeira'),
   'sebrae': REF('sebrae', 'Sebrae — apoio a pequenos negócios', 'Sebrae', 'Sebrae', 'https://sebrae.com.br/sites/PortalSebrae/', 'referência — sem reutilização presumida', 'só referência/link de apoio ao empreendedor'),
@@ -66,6 +68,13 @@ const REFERENCES = {
   'rae': REF('rae', 'Real Academia Española — dicionário', 'Real Academia Española', 'RAE', 'https://dle.rae.es/', 'referência — sem reutilização presumida', 'só consulta/link de dicionário do espanhol'),
   'khan-academy': REF('khan-academy', 'Khan Academy — aulas abertas', 'Khan Academy', 'Khan Academy', 'https://pt.khanacademy.org/', 'CC BY-NC-SA (conferir o material)', 'leitura/exercício de apoio por link; reutilização só conforme a licença do item'),
   'google-planilhas': REF('google-planilhas', 'Ajuda do Planilhas Google', 'Google', 'Google — Central de Ajuda', 'https://support.google.com/docs/topic/9054603', 'referência oficial do produto — sem reutilização presumida', 'só referência/link de ajuda oficial'),
+  'portal-professor': REF('portal-professor', 'Portal do Professor — MEC', 'Ministério da Educação', 'Governo Federal — MEC', 'http://portaldoprofessor.mec.gov.br/index.html', 'licença por material (conferir cada item)', 'sugestões de aula e mídias de apoio; reutilizar só conforme a licença do item'),
+  'educapes': REF('educapes', 'eduCAPES — objetos educacionais abertos', 'CAPES / Sistema UAB', 'Governo Federal — CAPES', 'https://educapes.capes.gov.br/', 'Creative Commons ou domínio público, por item', 'recursos educacionais abertos; conferir a licença de cada objeto antes de adaptar'),
+  'dominio-publico': REF('dominio-publico', 'Portal Domínio Público — biblioteca digital do MEC', 'Ministério da Educação', 'Governo Federal — MEC', 'https://www.dominiopublico.gov.br/', 'domínio público ou autorização, por obra', 'obras para leitura; conferir a situação de cada obra antes de reproduzir'),
+  'obmep': REF('obmep', 'Portal da OBMEP — matemática e física', 'IMPA / OBMEP', 'Instituto de Matemática Pura e Aplicada', 'https://portaldaobmep.impa.br/', 'referência — sem reutilização presumida', 'videoaulas, exercícios e provas com soluções como referência/link de estudo'),
+  'ibge-educa': REF('ibge-educa', 'IBGE Educa', 'IBGE', 'Governo Federal — IBGE', 'https://educa.ibge.gov.br/', 'referência oficial — sem reutilização presumida', 'mapas, dados e atividades sobre o Brasil como referência/link'),
+  'bdtd': REF('bdtd', 'BDTD — Biblioteca Digital de Teses e Dissertações', 'IBICT', 'Instituto Brasileiro de Informação em Ciência e Tecnologia', 'https://bdtd.ibict.br/vufind/', 'direitos dos autores/instituições, por trabalho', 'descoberta acadêmica; citar com referência e nunca reproduzir integral sem permissão'),
+  'scielo': REF('scielo', 'SciELO — artigos científicos abertos', 'Rede SciELO', 'SciELO', 'https://www.scielo.br/', 'frequentemente CC BY (conferir o artigo)', 'artigo só é adaptado quando a licença dele permitir; senão, referência'),
   'libreoffice': REF('libreoffice', 'LibreOffice — ajuda e documentação', 'The Document Foundation', 'LibreOffice', 'https://help.libreoffice.org/latest/pt-BR/text/scalc/main0000.html', 'documentação livre (conferir a página)', 'documentação de apoio por link'),
 };
 const refById = id => REFERENCES[id] || null;
@@ -99,6 +108,7 @@ function L(spec) { return { __lesson: true, ...spec }; }
 function M(title, description, lessons) { return { title, description, lessons }; }
 
 function buildLesson(course, module, spec, mi, li) {
+  const lessonReferences = (spec.refs && spec.refs.length ? spec.refs.map(refById).filter(Boolean) : course.references) || [];
   const id = `${course.id}-m${mi + 1}-a${li + 1}-${slug(spec.t)}`;
   const concepts = String(spec.conceitos || '').split(';').map(s => s.trim()).filter(Boolean).map(s => {
     const i = s.indexOf('=');
@@ -131,20 +141,20 @@ function buildLesson(course, module, spec, mi, li) {
     prerequisites: spec.pre || (li > 0 ? ['aula anterior do módulo'] : (mi > 0 ? ['módulo anterior'] : ['nenhum — começa do zero'])),
     theory: {
       sections: [
-        { heading: 'Entendendo de verdade', paragraphs: paragraphs.slice(0, 2) },
-        ...(paragraphs.length > 2 ? [{ heading: 'Aprofundando', paragraphs: paragraphs.slice(2) }] : []),
-        { heading: 'Conceitos desta aula', paragraphs: concepts.map(c => `${c.term}: ${c.definition}`) },
+        { heading: spec.t, paragraphs: paragraphs.slice(0, 2) },
+        ...(paragraphs.length > 2 ? [{ heading: concepts[2] ? concepts[2].term + ' na prática' : spec.t + ' em detalhe', paragraphs: paragraphs.slice(2) }] : []),
+        { heading: 'Palavras-chave: ' + concepts.map(c => c.term).join(', '), paragraphs: concepts.map(c => `${c.term}: ${c.definition}`) },
       ],
     },
     concepts,
-    examples: [{ title: 'Exemplo trabalhado', body: spec.exemplo || '' }],
+    examples: [{ title: 'Exemplo: ' + spec.t, body: spec.exemplo || '' }],
     diagram: {
       type: 'fluxo-de-conceitos', svg: diagramSvg('Diagrama: ' + spec.t, concepts),
       altText: 'Fluxo dos conceitos da aula: ' + concepts.map(c => c.term).join(' → '),
       nodes: concepts.map(c => c.term),
     },
     demonstration: {
-      title: 'Demonstração passo a passo',
+      title: 'Prática: ' + spec.t,
       steps: String(spec.demo || '').split('|').map(s => s.trim()).filter(Boolean),
     },
     everydayApplication: spec.cotidiano || '',
@@ -155,17 +165,17 @@ function buildLesson(course, module, spec, mi, li) {
     }),
     exercises,
     assessment: {
-      title: 'Conferência da aula', passScore: 70,
+      title: 'Conferindo: ' + spec.t, passScore: 70,
       exerciseIds: exercises.map(e => e.id),
-      note: 'Acertar os exercícios demonstra entendimento desta aula. Marcar como feita, sozinho, não libera domínio nem certificado.',
+      note: 'Responda usando ' + concepts.slice(0, 3).map(c => c.term).join(', ') + ' e confira a resolução comentada depois de tentar.',
     },
     summary: spec.resumo || '',
     materials: [
-      { title: 'Resumo da aula: ' + spec.t, kind: 'resumo-na-plataforma' },
-      { title: 'Exercícios da aula com resolução comentada após a tentativa', kind: 'exercicios-na-plataforma' },
-      ...(course.references || []).map(r => ({ title: r.title, kind: 'referencia-externa', url: r.url, license: r.license })),
+      { title: 'Resumo: ' + spec.t, kind: 'resumo' },
+      { title: 'Exercícios: ' + spec.t, kind: 'exercicios' },
+      ...lessonReferences.map(r => ({ title: r.title, kind: 'referencia-externa', url: r.url, license: r.license, origin: r.origin, lastCheckedAt: r.lastCheckedAt })),
     ],
-    references: course.references || [],
+    references: lessonReferences,
     author: AUTHOR, license: OWN_LICENSE,
     status: 'publicado', version: CONTENT_VERSION, updatedAt: UPDATED_AT,
   };
@@ -187,9 +197,9 @@ function buildCourse(spec) {
     };
     module.lessons = (m.lessons || []).map((l, li) => buildLesson(base, module, l, mi, li));
     module.assessment = {
-      title: 'Avaliação do módulo: ' + m.title, passScore: 70,
+      title: 'Prática de ' + m.title, passScore: 70,
       exerciseIds: module.lessons.flatMap(l => l.exercises.map(e => e.id)),
-      note: 'Avaliação do módulo corrigida no servidor, sem gabarito no cliente. Domínio do módulo exige 70+; marcar aulas como feitas não basta.',
+      note: 'Use os exercícios das aulas de ' + m.title + ' para conferir o que já consegue fazer e o que precisa rever.',
     };
     module.minutes = module.lessons.reduce((n, l) => n + l.minutes, 0);
     return module;
@@ -209,11 +219,11 @@ function buildCourse(spec) {
     modules, lessonsCount: lessons.length,
     minutesTotal: lessons.reduce((n, l) => n + l.minutes, 0),
     finalAssessment: {
-      title: 'Avaliação final: ' + spec.title, passScore: 70,
+      title: 'Desafio de ' + spec.title, passScore: 70,
       questions: finalQuestions,
       challenge: (spec.final && spec.final.desafio) || '',
       challengeCriteria: (spec.final && spec.final.criterios) || [],
-      note: 'Perguntas valem 70 pontos e o desafio/projeto vale 30. Certificado só com domínio mínimo de 70 demonstrado aqui, no servidor.',
+      note: 'Perguntas e desafio mostram o que você já consegue fazer com ' + spec.title + '.',
     },
     references,
     author: AUTHOR, license: OWN_LICENSE,
@@ -240,9 +250,14 @@ function validateCourse(course) {
     if (!r.url || !r.license || !r.author || !r.origin) errors.push('referência sem autor/origem/licença/url: ' + (r.id || r.title));
   }
   if (!course.modules || course.modules.length < 2) errors.push('módulos insuficientes');
-  const titles = new Set(), hashes = new Set();
+  const titles = new Set(), hashes = new Set(), exemplos = new Set(), demos = new Set();
+  const metaCheck = (where, text) => { for (const p of META_PATTERNS) if (p.test(String(text || ''))) errors.push('texto meta/processo em ' + where + ': ' + String(text).match(p)[0]); };
+  metaCheck('descrição', course.desc); metaCheck('ementa', course.syllabus);
+  metaCheck('objetivos', (course.objectives || []).join(' '));
+  metaCheck('desafio final', course.finalAssessment && course.finalAssessment.challenge);
   for (const m of course.modules || []) {
     if (!m.lessons || m.lessons.length < 2) errors.push('módulo com menos de 2 aulas: ' + m.title);
+    metaCheck('módulo ' + m.title, m.title + ' ' + m.description);
     for (const l of m.lessons || []) {
       const theoryChars = l.theory.sections.flatMap(s => s.paragraphs).join(' ').length;
       if (GENERIC_TITLE.test(l.title)) errors.push('aula com título genérico: ' + l.title);
@@ -250,6 +265,17 @@ function validateCourse(course) {
       titles.add(l.title.toLowerCase());
       if (hashes.has(l.contentHash)) errors.push('aula duplicada (conteúdo): ' + l.title);
       hashes.add(l.contentHash);
+      const exKey = String(l.examples[0] && l.examples[0].body || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      if (exemplos.has(exKey)) errors.push('exemplo repetido/molde: ' + l.title);
+      exemplos.add(exKey);
+      const demoKey = (l.demonstration.steps || []).join('|').toLowerCase().replace(/\s+/g, ' ').trim();
+      if (demos.has(demoKey)) errors.push('demonstração repetida/molde: ' + l.title);
+      demos.add(demoKey);
+      metaCheck('aula ' + l.title, [l.title, l.objective,
+        l.theory.sections.flatMap(x => x.paragraphs).join(' '),
+        l.examples[0] && l.examples[0].body, (l.demonstration.steps || []).join(' '),
+        l.everydayApplication, l.summary,
+        (l.exercises || []).map(e => e.prompt + ' ' + e.commentedResolution).join(' ')].join(' '));
       if (theoryChars < 600) errors.push(`teoria curta (${theoryChars} caracteres): ${l.title}`);
       if (!l.concepts || l.concepts.length < 3) errors.push('conceitos insuficientes: ' + l.title);
       if (!l.examples[0] || l.examples[0].body.length < 80) errors.push('exemplo curto/ausente: ' + l.title);
@@ -265,7 +291,8 @@ function validateCourse(course) {
       }
       if (!l.summary || l.summary.length < 50) errors.push('resumo curto/ausente: ' + l.title);
       if (!l.materials || !l.materials.length) errors.push('sem materiais: ' + l.title);
-      if (!l.references || !l.references.length) errors.push('aula sem referências: ' + l.title);
+      if (!l.references || l.references.length < 2) errors.push('aula com referências insuficientes: ' + l.title);
+      for (const r of l.references || []) if (!r.url || !r.origin || !r.license || !r.lastCheckedAt) errors.push('referência da aula sem origem/link/licença/data: ' + l.title);
     }
   }
   if (!FORMATOS[course.formato]) errors.push('formato desconhecido: ' + course.formato);
@@ -286,4 +313,4 @@ function validateCourse(course) {
   return errors;
 }
 
-module.exports = { L, M, FORMATOS, buildCourse, validateCourse, diagramSvg, REFERENCES, refById, CONTENT_VERSION, UPDATED_AT, AUTHOR, OWN_LICENSE, slug, hash, GENERIC_TITLE };
+module.exports = { L, M, FORMATOS, buildCourse, validateCourse, META_PATTERNS, diagramSvg, REFERENCES, refById, CONTENT_VERSION, UPDATED_AT, AUTHOR, OWN_LICENSE, slug, hash, GENERIC_TITLE };

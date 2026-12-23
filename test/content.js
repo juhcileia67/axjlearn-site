@@ -6,6 +6,7 @@ const { spawn } = require('child_process');
 const fs = require('fs'); const os = require('os'); const path = require('path');
 const { COURSES, VALIDATION_IDS } = require('../src/content');
 const { validateCourse, GENERIC_TITLE } = require('../src/content/builder');
+const { findMeta, generatedMetaErrors } = require('../src/content/anti-meta');
 
 let falhas = 0;
 const check = (nome, ok) => { console.log((ok ? 'OK  ' : 'FALHOU  ') + nome); if (!ok) falhas++; };
@@ -34,7 +35,7 @@ for (const [id, formato] of Object.entries(ANTIGOS)) {
     c && c.status === 'publicado' && c.formato === formato && c.lessonsCount >= 9 &&
     c.references.length >= 2 && c.finalAssessment.questions.length >= 6);
 }
-check('banco de conteúdo com 31 cursos publicados', COURSES.length === 31 && COURSES.every(c => c.status === 'publicado'));
+check('banco de conteúdo com 33 cursos publicados', COURSES.length === 33 && COURSES.every(c => c.status === 'publicado'));
 /* lote 3: 12 cursos reais de áreas que faltavam */
 const LOTE3 = { 'psicologia-dia':'curso-completo', 'historia-brasil':'curso-completo',
   'filosofia-e-sociedade':'curso-completo', 'marketing-digital':'curso-completo',
@@ -49,7 +50,39 @@ for (const [id, formato] of Object.entries(LOTE3)) {
     c.finalAssessment.questions.length >= 5);
 }
 const idsCatalogo = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'catalog.js'), 'utf8');
-check('catálogo desenhado cobre os 31 reais', COURSES.every(c => idsCatalogo.includes(`id:'${c.id}'`)));
+/* anti-meta + anti-molde em TODOS os publicados (correção da Juciléia) */
+{
+  const exemplos = [], demos = []; let meta = 0, refsOk = true;
+  for (const c of COURSES) {
+    meta += findMeta([c.title, c.description, c.syllabus, ...(c.objectives || [])].join(' ')).length;
+    for (const m of c.modules) {
+      meta += findMeta(m.title + ' ' + (m.description || '')).length;
+      for (const l of m.lessons) {
+        const texto = [l.title, l.objective, ...l.theory.sections.flatMap(x => [x.title, x.body]),
+          ...l.examples.flatMap(x => [x.title, x.body]), l.demonstration.title, ...l.demonstration.steps,
+          ...l.commonErrors.flatMap(x => [x.error, x.correction]), l.summary].join(' ');
+        meta += findMeta(texto).length;
+        exemplos.push(l.examples.map(x => x.body).join(' ').trim()); demos.push(l.demonstration.steps.join(' ').trim());
+        const refs = l.materials.filter(x => x.kind === 'referencia-externa');
+        if (refs.length < 2 || refs.some(r => !r.origin || !r.url || !r.license || !r.lastCheckedAt)) refsOk = false;
+      }
+    }
+  }
+  check('anti-meta: nenhum curso publicado fala de Muse/plataforma/processo', meta === 0);
+  check('anti-molde: exemplo e prática únicos em todas as aulas', new Set(exemplos).size === exemplos.length && new Set(demos).size === demos.length);
+  check('referências por aula com origem/link/licença/data', refsOk);
+  check('geração meta é rejeitada', generatedMetaErrors('Nesta aula será ensinado o passo a passo do que o Muse está fazendo na plataforma.').length > 0);
+  check('etapa registrada em todos os publicados', COURSES.every(c => c.etapa >= 1 && c.etapa <= 7 && c.etapaRotulo));
+  const etapa1 = COURSES.filter(c => c.etapa === 1).map(c => c.id);
+  check('Etapa 1 completa: alfabetização, português, matemática, lógica',
+    ['alfabetizacao-leitura-escrita', 'lingua-portuguesa', 'matematica-zero', 'raciocinio-logico-basico'].every(id => etapa1.includes(id)));
+  const lote4 = ['ia-prompts','design-canva','marketing-conteudo','financas-negocio','historia-geral','matematica-avancada','ingles-conversa','musica-violao','gastronomia-casa','confeitaria','beleza-cilios','maquiagem','games-mobile','concursos-matematica','escolar-redacao','programacao-web'];
+  check('lote4 de etapas posteriores retido fora do publicado', lote4.every(id => !COURSES.some(c => c.id === id)));
+  const mae = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'mae.js'), 'utf8');
+  check('Mãe, como faz?: categorias + canais oficiais + sem promessa falsa',
+    ['Higiene e cuidados','Puberdade e corpo','Primeiro emprego','Relacionamentos e convivência','Emoções e dificuldades','Direitos, proteção e segurança','tel:190','tel:180','tel:100','5561996100180','5561996110100','Sair rápido','não apaga','contatos de confiança','SOS'].every(x => mae.includes(x)));
+}
+check('catálogo desenhado cobre os 33 reais', COURSES.every(c => idsCatalogo.includes(`id:'${c.id}'`)));
 const areasValidacao = new Set(VALIDATION_IDS.map(id => COURSES.find(c => c.id === id).area));
 check('validação cobre áreas diferentes', areasValidacao.size >= 3);
 
@@ -69,7 +102,7 @@ async function main() {
   try {
     for (let i = 0; i < 50; i++) { try { const h = await req('GET', '/api/health'); if (h.data.ok) break; } catch {} await sleep(100); }
     const health = await req('GET', '/api/health');
-    check('health anuncia banco de conteúdo', health.data.conteudo && health.data.conteudo.cursosPublicados >= 31);
+    check('health anuncia banco de conteúdo', health.data.conteudo && health.data.conteudo.cursosPublicados >= 33);
     check('catálogo sem login é recusado', (await req('GET', '/api/content/catalog')).status === 401);
     const reg = await req('POST', '/api/auth/register', { name: 'Teste', email: 'teste@exemplo.com', password: 'senha-teste-123' });
     check('conta criada', reg.status === 201);
@@ -111,7 +144,7 @@ async function main() {
     check('submissão de prática guardada com feedback', envio.status === 201 && envio.data.feedback.length > 40);
     const fontes = await req('GET', '/api/content/sources');
     check('fontes/curadoria visíveis com licença e restrições',
-      fontes.data.adapters.length >= 10 && fontes.data.curationSteps.length >= 7 &&
+      fontes.data.adapters.length >= 19 && fontes.data.curationSteps.length === 11 && ['bncc','portal-professor','educapes','dominio-publico','obmep','ibge-educa','bdtd'].every(id => fontes.data.adapters.some(a => a.id === id && a.disponibilidade && a.confiabilidade && a.integracaoReal)) &&
       fontes.data.courses.every(c => c.author && c.license && c.references.every(r => r.url && r.license && r.author)));
     const buscaRestrita = await req('POST', '/api/content/curation/search', { source: 'google-scholar', query: 'programação' });
     check('fonte sem coleta automática não finge integração', buscaRestrita.data.automatico === false &&

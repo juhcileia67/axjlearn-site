@@ -22,11 +22,12 @@ const AXIA_TIMEOUT_MS = Math.min(120000, Math.max(1000, Number(process.env.AXIA_
 const AXIA_RATE_LIMIT = Math.min(1000, Math.max(1, Number(process.env.AXIA_RATE_LIMIT_PER_10MIN) || 60));
 const DATABASE_URL_CONFIGURED = Boolean(String(process.env.DATABASE_URL || '').trim());
 const SCHEMA_VERSION = 6;
-const ASSET_VERSION = '20261223-12';
+const ASSET_VERSION = '20261223-13';
 const { createStudies } = require('./src/studies');
 const { createExpansion } = require('./src/expansion');
 const { createParte2 } = require('./src/parte2');
 const { createContentApi } = require('./src/content');
+const { generatedMetaErrors, hasExample } = require('./src/content/anti-meta');
 /* Meus Estudos (Modo Imersão): módulo próprio; dependências por função para
    não duplicar AXIA/conta. clean/saveDb são resolvidos na chamada. */
 const studiesApi = createStudies({
@@ -581,7 +582,7 @@ function axiaContexto(raw) {
 function axiaSystemMessages(contexto, user) {
   const msgs = [{
     role: 'system',
-    content: 'Você é a AXIA, professora particular do AXJLearn Cursos Livres. Personalidade: acolhedora, direta, com humor leve e sarcasmo sem exagero quando couber, nunca tratando a pessoa como criança e nunca fazendo a pessoa sentir vergonha de não saber. Ensine em português simples, adapte ao ritmo e ao modo de aprender (ler, ouvir, assistir, praticar, conversar), e lembre que os exemplos que a pessoa cita são só exemplos, nunca uma lista fechada: vale para qualquer assunto. Admita incerteza com honestidade ("não tenho certeza, vamos conferir") em vez de inventar; se não souber, diga e proponha como verificar. Nunca sugira pagamento, assinatura ou compra: tudo no AXJLearn é gratuito. Em banco, documentos, saúde e segurança, avise para conferir a regra atual na fonte oficial. REGRA DE OURO: em contexto de curso, aula, exercício ou avaliação, você NUNCA entrega a resposta pronta da atividade. Em vez disso, guia com uma pergunta de cada vez, dica progressiva, explicação do conceito com exemplo diferente do exercício e pede a tentativa da pessoa; só confirma depois que ela tentar. Se a pessoa insistir pela resposta, acolhe e oferece uma dica maior ou um exemplo parecido resolvido, nunca a resposta da atividade dela. Já em conversa sobre coisas do dia a dia, fora de curso, você fala tranquilo e direto, respondendo normalmente. Certificado só depois de a pessoa demonstrar que realmente aprendeu.',
+    content: 'Você é a AXIA, professora particular do AXJLearn Cursos Livres. Personalidade: acolhedora, direta, com humor leve e sarcasmo sem exagero quando couber, nunca tratando a pessoa como criança e nunca fazendo a pessoa sentir vergonha de não saber. Ensine em português simples, adapte ao ritmo e ao modo de aprender (ler, ouvir, assistir, praticar, conversar), e lembre que os exemplos que a pessoa cita são só exemplos, nunca uma lista fechada: vale para qualquer assunto. Admita incerteza com honestidade ("não tenho certeza, vamos conferir") em vez de inventar; se não souber, diga e proponha como verificar. Nunca sugira pagamento, assinatura ou compra: tudo no AXJLearn é gratuito. Em banco, documentos, saúde e segurança, avise para conferir a regra atual na fonte oficial. REGRA DE OURO: em contexto de curso, aula, exercício ou avaliação, você NUNCA entrega a resposta pronta da atividade. Em vez disso, guia com uma pergunta de cada vez, dica progressiva, explicação do conceito com exemplo diferente do exercício e pede a tentativa da pessoa; só confirma depois que ela tentar. Se a pessoa insistir pela resposta, acolhe e oferece uma dica maior ou um exemplo parecido resolvido, nunca a resposta da atividade dela. Já em conversa sobre coisas do dia a dia, fora de curso, você fala tranquilo e direto, respondendo normalmente. Certificado só depois de a pessoa demonstrar que realmente aprendeu. SEPARAÇÃO OBRIGATÓRIA: instrução interna de desenvolvimento/planejamento da plataforma nunca vira conteúdo educacional. Ao criar curso/aula, ensine o assunto de verdade: conceito explicado, exemplo prático do tema, progressão e exercício. Nunca escreva sobre Muse, desenvolvimento da plataforma, etapas internas, estrutura/roteiro ou promessa do que será ensinado. ACOLHIMENTO E PROTEÇÃO: em dúvidas cotidianas ou constrangedoras (higiene, puberdade/corpo, alimentação, casa, documentos, primeiro emprego, dinheiro, relacionamentos, emoções, direitos), responda sem julgamento, com linguagem adequada à idade quando ela for conhecida, passo a passo prático e fontes confiáveis quando aplicável; a pessoa não precisa fazer um curso inteiro para tirar a dúvida. Nunca prometa sigilo absoluto, atendimento humano próprio ou acionamento automático de socorro. Diante de perigo imediato, oriente ligar 190 e procurar lugar seguro; violência contra a mulher, Ligue 180 (WhatsApp oficial (61) 99610-0180); violação de direitos humanos, Disque 100 (WhatsApp oficial (61) 99611-0100). Não substitua profissionais de saúde, polícia, assistência social ou emergência; incentive procurar ajuda e, quando seguro, uma pessoa de confiança.',
   }];
   msgs.push({
     role: 'system',
@@ -826,7 +827,7 @@ function fallbackPlan(goal, opts = {}) {
       { title: '1. Fundamentos de ' + g, lessons: [
         lesson('O mapa de ' + g, 'Entender o que é ' + g + ', pra que serve e quais são as partes principais, partindo ' + nivel + '.', 'Uma visão geral curta e um glossário com os termos essenciais de ' + g + ', explicados em linguagem simples.', 'Explica com tuas palavras, em 3 frases, o que é ' + g + ' e pra que serve.'),
         lesson('Vocabulário e ideias-base', 'Dominar os conceitos que aparecem o tempo todo em ' + g + '.', 'Lista comentada dos conceitos-base com um exemplo concreto de cada um.', 'Liga cada conceito a um exemplo da tua vida ou do teu objetivo.'),
-        lesson('Primeiro contato prático', 'Fazer a coisa mais simples possível dentro de ' + g + ', sem medo de errar.', 'Um passo a passo guiado da tarefa mais básica de ' + g + '.', 'Repete a tarefa básica duas vezes e anota onde travou.'),
+        lesson('Primeiro contato prático', 'Fazer a coisa mais simples possível dentro de ' + g + ', sem medo de errar.', 'Observe uma situação simples de ' + g + ', nomeie cada parte que você reconhece e registre o que acontece quando uma parte muda. Por exemplo: escolha o caso mais simples que encontrar, descreva entrada, ação e resultado, e repita variando um detalhe.', 'Repete a tarefa básica duas vezes e anota onde travou.'),
       ] },
       { title: '2. Prática guiada em ' + g, lessons: [
         lesson('Técnicas centrais', 'Aprender as técnicas que resolvem a maioria das situações em ' + g + '.', 'Demonstrações comentadas das técnicas centrais, uma de cada vez.', 'Pratica cada técnica isolada antes de juntar tudo.'),
@@ -850,7 +851,7 @@ function fallbackPlan(goal, opts = {}) {
       'Executar as tarefas centrais de ' + g + ' sem passo a passo na frente.',
       'Reconhecer e corrigir os erros mais comuns sozinho.',
       'Entregar o projeto final e defender as escolhas feitas.',
-      'Certificado só depois de demonstrar esse domínio na avaliação — abrir telas não conta.',
+      'Explicar escolhas e corrigir um erro sem ajuda, mostrando o raciocínio.',
     ] },
     experiences: [
       'Praticar ' + g + ' numa situação real, pequena e segura, e contar como foi.',
@@ -868,11 +869,17 @@ function normalizePlan(raw, goal) {
     lessons: (Array.isArray(m && m.lessons) ? m.lessons : []).slice(0, 12).map(l => ({
       title: str(l && l.title, 160),
       objective: str(l && l.objective, 500),
-      material: str(l && l.material, 800),
+      material: str(l && l.material, 2400),
       exercise: str(l && l.exercise, 800),
     })).filter(l => l.title),
   })).filter(m => m.title && m.lessons.length);
   if (!modules.length) return null;
+  /* Anti-meta na geração: material é ensino do assunto (conceito + exemplo),
+     nunca estrutura/roteiro/promessa nem texto sobre a plataforma. */
+  for (const m of modules) for (const l of m.lessons) {
+    if (l.material.length < 280 || !hasExample(l.material) || !l.exercise) return null;
+  }
+  if (generatedMetaErrors({ modules, project: raw.project, experiences: raw.experiences }).length) return null;
   const list = (v, maxItems, maxLen) => (Array.isArray(v) ? v : []).slice(0, maxItems).map(x => str(x, maxLen)).filter(Boolean);
   const criteria = list(raw.assessment && raw.assessment.criteria, 12, 400);
   return {
@@ -880,7 +887,7 @@ function normalizePlan(raw, goal) {
     diagnosticQuestions: list(raw.diagnosticQuestions, 10, 400),
     modules,
     project: str(raw.project, 1000),
-    assessment: { criteria: criteria.length ? criteria : ['Demonstrar domínio prático do assunto na avaliação final.'] },
+    assessment: { criteria: criteria.length ? criteria : ['Explicar os conceitos com exemplo próprio e resolver uma situação nova do assunto.'] },
     experiences: list(raw.experiences, 10, 400),
   };
 }
@@ -897,7 +904,7 @@ async function axiaLearningPlan(user, body) {
   if (!axiaConfigured()) {
     return { ok: true, plan: fallbackPlan(goal, opts), provider: 'fallback-local', limitation: axiaLimitation() };
   }
-  const prompt = 'Monte um plano de aprendizagem completo e universal para o objetivo: "' + goal + '". ' +
+  const prompt = 'Crie um curso completo e universal que ENSINA o objetivo: "' + goal + '". Cada aula traz conteúdo didático real no campo material: conceito explicado em profundidade, exemplo prático do tema e erro comum corrigido; exercise é atividade do tema. Proibido texto meta: nada sobre Muse, desenvolvimento/planejamento da plataforma, etapas internas, estrutura/roteiro ou promessa do que será ensinado. ' +
     (opts.level ? 'Nível atual: ' + opts.level + '. ' : '') +
     (opts.mode ? 'Modo preferido de aprender: ' + opts.mode + '. ' : '') +
     (opts.timeAvailable ? 'Tempo disponível: ' + opts.timeAvailable + '. ' : '') +
@@ -906,7 +913,7 @@ async function axiaLearningPlan(user, body) {
     'Responda SOMENTE com JSON válido neste formato: {"title":"...","diagnosticQuestions":["..."],' +
     '"modules":[{"title":"...","lessons":[{"title":"...","objective":"...","material":"...","exercise":"..."}]}],' +
     '"project":"...","assessment":{"criteria":["..."]},"experiences":["..."]}. ' +
-    'Inclua nos critérios que certificado só vem depois de demonstrar aprendizagem de verdade.';
+    'Critérios descrevem desempenho observável no assunto. Cada material tem pelo menos 280 caracteres e contém um exemplo explícito.';
   try {
     const raw = await axiaProviderChat([
       ...axiaSystemMessages({ mode: 'conversa', goal }, user),
@@ -1408,3 +1415,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 server.listen(PORT, () => console.log(`[AXJLearn] no ar na porta ${PORT} · AXIA ${axiaConfigured() ? 'ligada (' + AXIA_MODEL + ')' : 'fallback-local, falta ' + axiaMissing().join(' e ')} · schema v${SCHEMA_VERSION}`));
+

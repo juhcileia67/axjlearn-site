@@ -106,7 +106,7 @@
   const mdDados = {
     catalogo: { status: 'idle', cursos: null, erro: null },
     cursos: {}, aulas: {},
-    filtro: { q: '', area: 'Todas', nivel: 'Todos' },
+    filtro: { q: '', area: 'Todas', nivel: 'Todos', etapa: 'Todas' },
     passo: {}, versao: {}, sozinho: {}, recomendacaoRecusada: {},
     audio: { tocando: false, pausado: false, idx: 0, partes: [], chave: '' },
   };
@@ -141,6 +141,7 @@
         })),
       })).filter(m => m.lessons.length),
       formato: c.formato || null, formatoRotulo: c.formatoRotulo || null, validacao: !!c.validacao,
+      etapa: Number(c.etapa || local.etapa) || 7, etapaRotulo: c.etapaRotulo || local.etapaRotulo || '',
       workloadHours: c.workloadHours || null, syllabus: c.syllabus || c.ementa || '',
       prerequisites: lista(c.prerequisites || c.preRequisitos).map(txt).filter(Boolean),
       references: lista(c.references || c.referencias),
@@ -151,14 +152,15 @@
   }
   function mdCatalogoLocal() {
     return lista(window.AXJ_CATALOG && window.AXJ_CATALOG.courses).map(c => ({
-      id: c.id, title: c.title, area: c.area, level: c.level, desc: c.desc || '',
+      id: c.id, title: c.title, area: c.area, level: c.level, desc: c.desc || '', etapa: Number(c.etapa) || 7,
       status: mdStatus(c.status), lessons: c.lessons || null, objectives: [], cover: null,
       modules: [], progress: null, modality: null, doServidor: false,
     }));
   }
+  const ETAPA_ROTULOS = { 1: 'Etapa 1 · Fundamentos', 2: 'Etapa 2 · Educação básica', 3: 'Etapa 3 · Intermediária e avançada', 4: 'Etapa 4 · Idiomas', 5: 'Etapa 5 · Vida prática', 6: 'Etapa 6 · Profissional', 7: 'Etapa 7 · Especializados' };
   function mdCursos() {
-    if (mdDados.catalogo.cursos) return mdDados.catalogo.cursos;
-    return mdCatalogoLocal();
+    const listaCursos = mdDados.catalogo.cursos || mdCatalogoLocal();
+    return [...listaCursos].sort((a, b) => (a.etapa || 7) - (b.etapa || 7) || a.title.localeCompare(b.title, 'pt-BR'));
   }
   const mdCursoCatalogo = id => mdCursos().find(c => c.id === id) || null;
   async function mdCarregarCatalogo(forcar) {
@@ -328,7 +330,7 @@
     return '<article class="cartao md-cartao">' +
       '<div class="md-capa ' + capa.cls + '" aria-hidden="true">' + icone(capa.icone) +
       '<span class="md-capa-area">' + esc(c.area) + '</span></div>' +
-      '<div class="cartao-topo"><span class="area">' + esc(c.level) + '</span><span class="selo">GRÁTIS</span></div>' +
+      '<div class="cartao-topo"><span class="area">' + esc(ETAPA_ROTULOS[c.etapa || 7] || '') + ' · ' + esc(c.level) + '</span><span class="selo">GRÁTIS</span></div>' +
       '<h3>' + esc(c.title) + '</h3><p>' + esc(c.desc) + '</p>' + mdSeloStatus(c) +
        '<div class="rodape"><span>' + (c.lessons ? c.lessons + ' aulas' : 'aulas em preparação') + (c.formatoRotulo ? ' · ' + esc(c.formatoRotulo) : '') + (c.workloadHours ? ' · ' + c.workloadHours + 'h' : '') + '</span>' +
       (escolha ? '<span class="ponto"></span><span>' + esc(MOD[escolha.modalidade].nome) + '</span>' : '') + '</div>' +
@@ -345,10 +347,11 @@
     const publicados = cursos.filter(c => c.status === 'publicado');
     const areas = ['Todas', ...new Set(cursos.map(c => c.area))];
     const niveis = ['Todos', ...new Set(cursos.map(c => c.level))];
+    const etapas = ['Todas', ...new Set(cursos.map(c => String(c.etapa || 7)))].sort((a,b)=>a==='Todas'?-1:b==='Todas'?1:+a-+b);
     const f = mdDados.filtro;
     const filtrados = cursos.filter(c =>
-      (f.area === 'Todas' || c.area === f.area) && (f.nivel === 'Todos' || c.level === f.nivel) &&
-      (c.title + ' ' + c.desc + ' ' + c.area + ' ' + c.level).toLowerCase().includes(f.q.toLowerCase()));
+      (f.area === 'Todas' || c.area === f.area) && (f.nivel === 'Todos' || c.level === f.nivel) && (f.etapa === 'Todas' || String(c.etapa || 7) === f.etapa) &&
+      (c.title + ' ' + c.desc + ' ' + c.area + ' ' + c.level + ' ' + (ETAPA_ROTULOS[c.etapa || 7] || '')).toLowerCase().includes(f.q.toLowerCase()));
     const carregando = mdDados.catalogo.status === 'loading' || mdDados.catalogo.status === 'idle';
     return pageHead('Explorar · tudo gratuito', 'Descobre seu <em>próximo assunto</em>',
       'Cursos de várias áreas e níveis, cada um no seu jeito de aprender. Curso com conteúdo real ganha destaque; o que ainda está sendo construído aparece marcado, sem fingir que está pronto.') +
@@ -372,6 +375,8 @@
     '<input class="busca" id="mdBusca" type="search" placeholder="Buscar curso… ex.: IA, sobrancelha, história" value="' + esc(f.q) + '">' +
     '<label class="sr" for="mdNivel">Nível</label><select id="mdNivel" class="md-select">' +
     niveis.map(n => '<option value="' + esc(n) + '"' + (f.nivel === n ? ' selected' : '') + '>' + (n === 'Todos' ? 'Todos os níveis' : esc(n)) + '</option>').join('') + '</select></div>' +
+    '<div class="filtros" role="group" aria-label="Filtrar por etapa">' +
+    etapas.map(e => '<button type="button" data-md-etapa="' + esc(e) + '" class="' + (f.etapa === e ? 'ativo' : '') + '" aria-pressed="' + (f.etapa === e) + '">' + (e === 'Todas' ? 'Todas as etapas' : esc(ETAPA_ROTULOS[e] || e)) + '</button>').join('') + '</div>' +
     '<div class="filtros" role="group" aria-label="Filtrar por área">' +
     areas.map(a => '<button type="button" data-md-area="' + esc(a) + '" class="' + (f.area === a ? 'ativo' : '') + '" aria-pressed="' + (f.area === a) + '">' + esc(a) + '</button>').join('') + '</div>' +
     '<p class="sub" role="status">' + filtrados.length + ' curso(s) encontrado(s)' + (f.area !== 'Todas' ? ' em ' + esc(f.area) : '') + (f.nivel !== 'Todos' ? ' · nível ' + esc(f.nivel) : '') + '.</p>' +
@@ -981,7 +986,8 @@
     const nivel = $('#mdNivel');
     if (nivel) nivel.onchange = () => { mdDados.filtro.nivel = nivel.value; render(); };
     $$('[data-md-area]').forEach(b => b.onclick = () => { mdDados.filtro.area = b.dataset.mdArea; render(); });
-    $$('[data-md-limpar-filtro]').forEach(b => b.onclick = () => { mdDados.filtro = { q: '', area: 'Todas', nivel: 'Todos' }; render(); });
+    $$('[data-md-etapa]').forEach(b => b.onclick = () => { mdDados.filtro.etapa = b.dataset.mdEtapa; render(); });
+    $$('[data-md-limpar-filtro]').forEach(b => b.onclick = () => { mdDados.filtro = { q: '', area: 'Todas', nivel: 'Todos', etapa: 'Todas' }; render(); });
     $$('[data-md-retry-catalogo]').forEach(b => b.onclick = () => { mdDados.catalogo.status = 'idle'; mdCarregarCatalogo(true); render(); });
     $$('[data-md-retry-curso]').forEach(b => b.onclick = () => { delete mdDados.cursos[b.dataset.mdRetryCurso]; mdCarregarCurso(b.dataset.mdRetryCurso, true); render(); });
     $$('[data-md-retry-aula]').forEach(b => b.onclick = () => {

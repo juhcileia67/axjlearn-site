@@ -1,0 +1,9 @@
+.mae-ajuda{border:1px solid var(--linha);background:var(--superficie);border-radius:20px;padding:18px;margin:18px 0;box-shadow:0 12px 32px rgba(0,0,0,.08)}
+.mae-ajuda-topo{display:flex;gap:16px;justify-content:space-between;align-items:flex-start}.mae-ajuda h3{margin:6px 0}.mae-ajuda p{color:var(--suave)}
+.mae-canais{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0}
+.mae-canal{display:flex;flex-direction:column;gap:3px;padding:13px;border:1px solid var(--linha);border-radius:14px;color:var(--tinta);text-decoration:none;background:var(--papel)}
+.mae-canal b{font-size:1.15rem}.mae-canal span{color:var(--suave);font-size:.9rem}.mae-canal.urgente{border-color:var(--acento);box-shadow:inset 0 0 0 1px var(--acento)}
+.mae-nota{font-size:.9rem}.mae-detalhe{border-top:1px solid var(--linha);padding:12px 0}.mae-detalhe summary{cursor:pointer;font-weight:700}
+.mae-form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px}.mae-form input{padding:11px;border:1px solid var(--linha);border-radius:10px;background:var(--papel);color:var(--tinta)}
+.mae-contato{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--linha)}
+@media(max-width:640px){.mae-ajuda-topo{flex-direction:column}.mae-form{grid-template-columns:1fr}}

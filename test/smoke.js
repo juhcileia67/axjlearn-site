@@ -66,13 +66,13 @@ const mockAxia = http.createServer((req, res) => {
         edges: [{ from: 'Contrato', to: 'Responsabilidade', label: 'pode gerar' }],
       }));
     }
-    if (all.includes('plano de aprendizagem completo')) {
+    if (all.includes('Crie um curso completo e universal')) {
       const goal = (all.match(/objetivo: \\"([^\\"]+)\\"/) || [])[1] || 'assunto';
       return reply(JSON.stringify({
         title: 'Plano de ' + goal,
         diagnosticQuestions: ['O que tu já sabe de ' + goal + '?'],
         modules: [{ title: 'Fundamentos de ' + goal, lessons: [
-          { title: 'Começando em ' + goal, objective: 'Entender a base', material: 'Guia introdutório', exercise: 'Praticar a base' },
+          { title: 'Começando em ' + goal, objective: 'Entender a base', material: 'A base de qualquer assunto novo começa separando o que é conceito, o que é exemplo e o que é prática. Conceito é a ideia que se repete em situações diferentes; exemplo é uma situação concreta onde essa ideia aparece; prática é você agir e conferir o resultado. Exemplo: ao aprender a somar frações, o conceito é juntar partes do mesmo tamanho; 1/4 + 2/4 = 3/4 mostra quatro partes iguais e três delas tomadas. Erro comum é somar também os denominadores e responder 3/8, como se o tamanho das partes tivesse mudado. Antes de avançar, explique com suas palavras por que o denominador continua 4 e resolva 2/5 + 1/5 conferindo pelo desenho.', exercise: 'Praticar a base' },
         ] }],
         project: 'Projeto final de ' + goal,
         assessment: { criteria: ['Demonstrar domínio de ' + goal] },

@@ -224,6 +224,7 @@ for (const arquivo of ['catalog.js', 'app.js', 'estudos.js', 'expansao.js', 'par
   const per = r.aulaPorModalidade.personalizado;
   check('personalizado: combina leitura+áudio+fazendo na mesma aula',
     per.includes('Glossário') && per.includes('Transcrição da aula') && per.includes('Sua primeira caixinha'));
+  check('catálogo organizado por etapa com filtro', r.explorar.includes('Etapa 1') && r.explorar.includes('Filtrar por etapa'));
   check('outro curso publicado também pede modalidade', r.cursoHistoriaGate.includes('Como você prefere aprender?'));
   check('curso em desenvolvimento honesto', r.cursoDev.includes('em desenvolvimento') &&
     r.cursoDev.includes('não finge') || r.cursoDev.includes('não fing'));
