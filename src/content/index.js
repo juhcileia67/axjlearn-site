@@ -28,6 +28,10 @@ const SPECS = [
   ...require('./cursos-etapa2-geografia'),
   ...require('./cursos-etapa2-artes'),
   ...require('./cursos-etapa2-aprofundamento'),
+  ...require('./cursos-lote4-humanas-exatas'),
+  ...require('./cursos-etapa3-portugues-sociologia'),
+  ...require('./cursos-etapa3-fisica-quimica'),
+  ...require('./cursos-etapa3-biologia-enem'),
 ];
 /* Cursos completos de áreas diferentes liberados para validação da qualidade
    antes de expandir o catálogo inteiro. Os demais publicados são minicursos
@@ -59,6 +63,12 @@ const ETAPA_POR_CURSO = {
   'filosofia-e-sociedade': 3,
   'matematica-avancada': 3,
   'concursos-matematica': 3,
+  'portugues-avancado': 3,
+  'sociologia': 3,
+  'fisica': 3,
+  'quimica': 3,
+  'biologia': 3,
+  'enem-vestibular': 3,
   'ingles-dia': 4,
   'espanhol-zero': 4,
   'ingles-conversa': 4,

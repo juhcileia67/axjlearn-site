@@ -13,7 +13,7 @@
 const crypto = require('crypto');
 const { META_PATTERNS } = require('./anti-meta');
 
-const CONTENT_VERSION = '2026-12-23.6';
+const CONTENT_VERSION = '2026-12-23.7';
 const UPDATED_AT = '2026-12-23';
 const AUTHOR = 'AXJ Creative — conteúdo autoral AXJLearn';
 const OWN_LICENSE = 'Conteúdo próprio AXJLearn (uso dentro da plataforma); referências externas seguem a licença indicada em cada uma';
@@ -158,6 +158,14 @@ function buildLesson(course, module, spec, mi, li) {
       steps: String(spec.demo || '').split('|').map(s => s.trim()).filter(Boolean),
     },
     everydayApplication: spec.cotidiano || '',
+    images: [{
+      kind: 'ilustracao-svg-propria',
+      title: 'Imagem pra entender: ' + spec.t,
+      altText: 'Ilustração desenhada para a aula ' + spec.t + ', ligada aos conceitos: ' + concepts.map(c => c.term).join(', ') + '.',
+      caption: 'Observe a ilustração e ligue cada parte ao que a aula explica.',
+      credit: 'Ilustração própria do AXJLearn, desenhada para este tema (SVG leve, não é foto).',
+      license: OWN_LICENSE, optional: true,
+    }],
     commonErrors: String(spec.erros || '').split('|').map(s => s.trim()).filter(Boolean).map(s => {
       const i = s.indexOf('->');
       return i > 0 ? { error: s.slice(0, i).trim(), correction: s.slice(i + 2).trim() }
@@ -289,6 +297,7 @@ function validateCourse(course) {
         if (e.type === 'multipla-escolha' && (typeof e.answerIndex !== 'number' || !e.options || e.options.length < 3)) errors.push('exercício de múltipla escolha inválido: ' + e.id);
         if (e.type === 'aberta' && (!e.acceptedCriteria || e.acceptedCriteria.length < 2)) errors.push('exercício aberto sem critérios: ' + e.id);
       }
+      if (!l.images || !l.images.length || !l.images[0].altText || !l.images[0].caption || !l.images[0].credit) errors.push('aula sem imagem educativa com legenda/alt/crédito: ' + l.title);
       if (!l.summary || l.summary.length < 50) errors.push('resumo curto/ausente: ' + l.title);
       if (!l.materials || !l.materials.length) errors.push('sem materiais: ' + l.title);
       if (!l.references || l.references.length < 2) errors.push('aula com referências insuficientes: ' + l.title);

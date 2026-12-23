@@ -756,7 +756,7 @@
     else if (v === 'aprofunde') corpo = aula.deepVersion ? '<p>' + formatarTexto(aula.deepVersion) + '</p>'
       : '<p>Aprofundamento: relê a aula no modo Leitura, confere as referências abaixo e pede pra AXIA um caso mais difícil na bolha.</p>' + mdResumoHtml(aula, chave);
     else if (v === 'iniciante') corpo = '<p>Sem pressa e sem presumir nada: objetivo desta aula é <strong>' + esc(aula.objectives[0] || aula.title) + '</strong>. Começa pelo passo 1 do modo Dinâmico e só avança quando fizer sentido.</p>';
-    else if (v === 'imagens') corpo = mdDiagramaHtml(aula) || '<p>Esta aula não tem diagrama próprio; o mapa de partes está no modo Dinâmico.</p>';
+    else if (v === 'imagens') corpo = (window.AXJ_IMAGENS ? window.AXJ_IMAGENS.aula(aula, null) : '') + mdDiagramaHtml(aula) || '<p>Esta aula não tem diagrama próprio; o mapa de partes está no modo Dinâmico.</p>';
     else if (v === 'pratica') corpo = mdFazendoHtml(aula, chave);
     if (!corpo) return '';
     const rotulo = (ACOES.find(([id]) => id === v) || [])[1] || v;
@@ -784,6 +784,7 @@
     '<nav class="md-acoes-aula" aria-label="Jeitos de ver esta aula agora">' +
     ACOES.map(([id, rotulo]) => '<button type="button" class="md-chip" data-md-acao="' + id + '">' + esc(rotulo) + '</button>').join('') + '</nav>' +
     (mdDados.sozinho[chave] ? '<div class="aviso info" role="status">' + icone('alvo') + ' <strong>Modo tentar sozinho:</strong> dicas e resumo escondidos. Quando quiser, toca em “Explique mais simples” ou chama a AXIA. <button type="button" class="link-seta" data-md-sair-sozinho>Mostrar ajuda de novo</button></div>' : '') +
+    (window.AXJ_IMAGENS ? window.AXJ_IMAGENS.aula(aula, curso) : '') +
     mdVersaoHtml(aula, chave) +
     mdCorpoModalidade(principal, aula, curso, chave) +
     extras.map(x => mdExtraCombinado(x, aula, curso, chave)).join('') +

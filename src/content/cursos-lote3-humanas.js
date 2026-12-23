@@ -396,7 +396,7 @@ module.exports = [
   ementa: 'Introdução acessível à filosofia e às ciências sociais para pensar a vida real: o que é filosofar, como montar e avaliar argumentos, falácias comuns, ética e dilemas do cotidiano, responsabilidade pelas escolhas, cultura, normas, instituições e poder, desigualdade e justiça, liberdade, trabalho e tempo, tecnologia e atenção, e a busca de sentido. Sem jargão desnecessário e sem resposta pronta: ferramentas para pensar com a própria cabeça.',
   objetivos: ['Explicar o que é filosofar sem confundir com opinião solta', 'Montar argumento com afirmação, razões e conclusão', 'Reconhecer falácias comuns em conversa, propaganda e rede social', 'Analisar dilema ético considerando valores, consequências e pessoas afetadas', 'Explicar cultura, normas, instituições e poder com exemplos do dia a dia', 'Discutir desigualdade e justiça com argumentos, não só com indignação', 'Refletir sobre liberdade, trabalho e uso do tempo', 'Pensar tecnologia, atenção e sentido de vida com autonomia'],
   pre: ['nenhum — começa do zero', 'disposição para ouvir ideia diferente sem transformar tudo em briga'],
-  cargaHoras: 7, refs: ['openstax-humanities', 'openstax-social', 'wikipedia'],
+  cargaHoras: 7, refs: ['bncc', 'openstax-humanities', 'openstax-social', 'educapes', 'wikipedia'],
   keywords: ['filosofia', 'argumento', 'ética', 'sociedade', 'cultura', 'poder', 'liberdade', 'trabalho', 'tecnologia', 'sentido'],
   modules: [
     M('Filosofar e argumentar', 'Perguntar melhor, dar razões e reconhecer armadilhas de conversa.', [

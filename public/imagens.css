@@ -1,0 +1,20 @@
+/* AXJLearn — imagens educativas (aulas e Mãe, como faz?) */
+.axj-imagem{margin:18px 0;padding:14px;border:1px solid var(--linha,#e7dfd0);border-radius:18px;background:var(--superficie,#fff)}
+.axj-imagem-topo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.axj-imagem-topo strong{font-size:.98rem;line-height:1.35}
+.axj-imagem-acoes{display:flex;gap:8px;flex-wrap:wrap}
+.axj-imagem-btn{min-height:40px;padding:8px 14px;font-size:.9rem}
+.axj-imagem-corpo{margin-top:12px}
+.axj-imagem-corpo svg{display:block;width:100%;height:auto;max-width:640px;margin:0 auto;border-radius:14px}
+.axj-imagem figcaption{margin-top:10px;font-size:.95rem;line-height:1.5;color:var(--suave,#6f6879)}
+.axj-imagem figcaption small{font-size:.82rem}
+.axj-imagem-ampliada{position:fixed;inset:0;z-index:120;background:rgba(20,15,25,.82);display:grid;place-items:center;padding:16px}
+.axj-imagem-ampliada-caixa{background:var(--superficie,#fff);border-radius:20px;padding:18px;max-width:min(920px,100%);max-height:92vh;overflow:auto;text-align:center}
+.axj-imagem-ampliada-caixa svg{display:block;width:100%;height:auto}
+.axj-imagem-ampliada-caixa figcaption{margin:12px 0;text-align:left;color:var(--suave,#6f6879);line-height:1.5}
+@media (max-width:560px){
+  .axj-imagem{padding:12px;border-radius:16px}
+  .axj-imagem-topo{align-items:flex-start}
+  .axj-imagem-acoes{width:100%}
+  .axj-imagem-btn{flex:1}
+}

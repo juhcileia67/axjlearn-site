@@ -1032,6 +1032,7 @@ const views = {
       <h1 style="font-size:clamp(1.8rem,5.5vw,2.8rem)">${esc(g.title)}</h1>
       <p>Sem vergonha, um passo de cada vez. Marca cada passo quando fizer.</p>
     </header>
+    ${window.AXJ_IMAGENS ? window.AXJ_IMAGENS.guia(g) : ''}
     <div class="aviso info"><strong>Separa antes:</strong> ${g.prepare.map(esc).join(' · ')}</div>
     <ol class="passos">${g.steps.map((s, i) => `<li><input type="checkbox" data-passo="${i}" id="passo-${i}" aria-label="Passo ${i + 1} feito"><label for="passo-${i}" style="margin:0;font-weight:560"><span class="passo-num">${i + 1}.</span> <span class="passo-texto">${esc(s)}</span></label></li>`).join('')}</ol>
     <div class="aviso"><strong>Cuidado:</strong> ${esc(g.care)}</div>

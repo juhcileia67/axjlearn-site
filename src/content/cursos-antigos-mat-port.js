@@ -10,7 +10,7 @@ module.exports = [
   ementa: 'Revisão completa dos temas que mais sustentam a prova de Matemática do ENEM: razão, proporção, porcentagem, regra de três, escalas e unidades; funções afim, quadrática, exponencial e logarítmica em nível de leitura e modelagem; áreas, Pitágoras, trigonometria básica, volumes e distância no plano; média, mediana, moda, probabilidade, contagem e uma estratégia de prova que protege tempo e pontos. Cada aula resolve exemplos numéricos passo a passo e nomeia o erro que derruba quem sabe a conta.',
   objetivos: ['Resolver problemas de proporção, porcentagem e escala sem montar a conta no escuro', 'Reconhecer o tipo de função pelo enunciado, pela fórmula e pelo gráfico', 'Calcular áreas, volumes e distâncias escolhendo a fórmula pela figura, não pela memória solta', 'Interpretar média, mediana e moda sem cair na armadilha do valor extremo', 'Calcular probabilidades e contagens distinguindo ordem, repetição e casos favoráveis', 'Administrar o tempo de prova separando questão rápida, questão trabalhosa e questão para voltar depois'],
   pre: ['operações com frações e decimais', 'equações simples do primeiro grau'],
-  cargaHoras: 24, refs: ['inep-enem', 'openstax-math', 'wikilivros'],
+  cargaHoras: 24, refs: ['bncc', 'inep-enem', 'openstax-math', 'obmep', 'khan-academy', 'wikilivros'],
   keywords: ['enem', 'matemática', 'porcentagem', 'funções', 'geometria', 'probabilidade', 'estatística'],
   modules: [
     M('Proporcionalidade e medidas', 'A base que aparece em quase toda prova: comparar, repartir, converter e escalar.', [
@@ -219,7 +219,7 @@ module.exports = [
   ementa: 'Revisão de Língua Portuguesa orientada para prova de concurso: leitura e inferência, coesão e referência; classes de palavras e funções sintáticas, sujeito, predicado e complementos; concordância verbal e nominal, regência e crase; pontuação, acentuação, ortografia e semântica; reescrita com equivalência de sentido, tipologia textual e estratégia de prova. As questões são autorais, no estilo das bancas, e cada resolução mostra por que a alternativa certa está certa e por que as outras caem.',
   objetivos: ['Separar o que o texto diz, o que ele sugere e o que ele não diz', 'Identificar a que cada pronome e conectivo se refere dentro do texto', 'Classificar palavras pela função na frase, não só pelo nome da classe', 'Aplicar concordância, regência e crase nos casos que a banca mais cobra', 'Pontuar e acentuar pelas regras atuais, sem decorar exceção solta', 'Reescrever frases mantendo sentido e correção gramatical ao mesmo tempo'],
   pre: ['leitura fluente de textos curtos', 'noções de frase, oração e período'],
-  cargaHoras: 22, refs: ['wikilivros', 'wikipedia', 'inep-enem'],
+  cargaHoras: 22, refs: ['bncc', 'dominio-publico', 'educapes', 'wikilivros', 'wikipedia'],
   keywords: ['concurso', 'português', 'gramática', 'interpretação', 'concordância', 'crase', 'reescrita'],
   modules: [
     M('Interpretação e coesão', 'Ler o que está escrito, inferir o que está sugerido e seguir os fios que ligam o texto.', [

@@ -38,7 +38,7 @@
   const cat = window.AXJ_CATALOG;
   if (cat && Array.isArray(cat.guides)) {
     const ids = new Set(cat.guides.map(g => g.id));
-    novos.forEach(g => { if (!ids.has(g.id)) cat.guides.push(g); });
+    novos.forEach(g => { if (!ids.has(g.id)) cat.guides.push({ ...g, minutes: parseInt(g.time, 10) || 8, prepare: ['Um lugar calmo para ler sem pressa'], care: g.tips[0] || 'Com calma, um passo de cada vez.', mistakes: g.tips.slice(1) }); });
   }
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
