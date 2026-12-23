@@ -1,5 +1,5 @@
 {
-  "description": "AXJLearn Cursos Livres \u2014 site standalone (gratuito, sem pagamento)",
+  "description": "AXJLearn Cursos Livres — site standalone (gratuito, sem pagamento)",
   "engines": {
     "node": ">=18"
   },
@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node test/smoke.js && node test/dom-estudos.js && node test/expansion.js && node test/parte2.js && node test/dom-parte2.js && node test/dom-modalidades.js && node test/content.js && node test/imagens.js && node test/session.js"
+    "test": "node test/smoke.js && node test/dom-estudos.js && node test/expansion.js && node test/parte2.js && node test/dom-parte2.js && node test/dom-modalidades.js && node test/content.js && node test/imagens.js && node test/session.js && node test/experience.js && node test/dom-experiencia.js"
   },
   "version": "1.0.0"
 }

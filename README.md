@@ -768,10 +768,31 @@ streaming/lives e criação de jogos 2D. Conteúdo real progressivo, fontes
 acadêmicas e oficiais com licença por curso/aula, modalidades, exercícios
 corrigidos no servidor, prática, avaliação e explicações ilustradas sem IA.
 
-**Próximo planejamento depois do catálogo 1–7** (sem fingir pronto):
-experiência inicial “O que te trouxe até aqui?”, memória educacional,
-Caixa de Curiosidades, Central de Arquivos (21), Central de Integrações
-com levantamento técnico (22), offline/biblioteca local e motor local,
-certificados verificáveis, portfólio, conquistas, comunidade, Estúdio de
-Cursos e página inicial personalizável, na ordem combinada. Android só
-uma vez no final, compatibilidade preservada.
+## Experiência inicial, memória educacional e Caixa de Curiosidades
+
+Depois do catálogo 1–7, a entrada logada pergunta **“O que te trouxe até
+aqui?”** com escolha múltipla, pular e alterar depois. As respostas
+personalizam página inicial, recomendações fundamentadas, atalhos e plano,
+junto do diagnóstico/perfil/mapa/radar existentes, sem duplicar sistemas.
+A página inicial também pode ser personalizada manualmente (ordem e
+visibilidade das seções e atalhos).
+
+A **memória educacional** é individual, autorizada e separada da memória
+pessoal e do histórico de conversas: conhecimentos, dificuldades, reforço,
+erros recorrentes, estratégias, interesses, objetivos, projetos, prática e
+revisão, com ver/corrigir/desativar/excluir. Ela só entra no contexto da
+AXIA quando a pessoa liga a memória educacional e o uso na AXIA.
+
+A **Caixa de Curiosidades** guarda texto, link, imagem, print, documento,
+áudio e trecho de conversa, com categoria, etiquetas, favoritos e busca.
+Cada curiosidade pode virar resposta, aula, minicurso, curso, pesquisa,
+prática, projeto ou trilha; relações entre curiosidades são apenas
+sugeridas e a pessoa aceita ou recusa. Sincroniza em `/api/experience`,
+`/api/state` e `/api/sync` (schema v7 aditivo), com cópia local honesta
+offline e explicações ilustradas contextuais.
+
+**Próximo planejamento** (sem fingir pronto): Central de Arquivos (21),
+Central de Integrações com levantamento técnico (22), offline/biblioteca
+local e motor local, certificados verificáveis, portfólio, conquistas,
+comunidade e Estúdio de Cursos, na ordem combinada. Android só uma vez no
+final, compatibilidade preservada.

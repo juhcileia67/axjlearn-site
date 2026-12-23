@@ -127,7 +127,7 @@ async function sseEvents(res) {
     r = await fetch(BASE + '/api/health'); d = await r.json();
     check('health: AXIA ligada, provider axia, modelo exposto sem chave',
       d.axiaLigada === true && d.axia.provider === 'axia' && d.axia.model === 'modelo-teste' && !JSON.stringify(d).includes('chave-de-teste'));
-    check('health: persistência JSON atômica schema v6', d.persistence.schemaVersion === 6 && d.persistence.atomicWrite === true && d.persistence.backup === true);
+    check('health: persistência JSON atômica schema v7', d.persistence.schemaVersion === 7 && d.persistence.atomicWrite === true && d.persistence.backup === true);
     check('Google desligado sem GOOGLE_CLIENT_ID (honesto)', d.googleLigado === false);
     r = await fetch(BASE + '/api/auth/google/config'); d = await r.json();
     check('config do Google não expõe ID quando desligado', r.ok && d.enabled === false && d.clientId === null);
@@ -576,7 +576,7 @@ async function sseEvents(res) {
 
     const dbFile = JSON.parse(fs.readFileSync(path.join(dataDir, 'axjlearn-db.json'), 'utf8'));
     const bakFile = JSON.parse(fs.readFileSync(path.join(dataDir, 'axjlearn-db.json.bak'), 'utf8'));
-    check('banco schema v6 no disco + backup .bak válido', dbFile.schemaVersion === 6 && Array.isArray(bakFile.users));
+    check('banco schema v7 no disco + backup .bak válido', dbFile.schemaVersion === 7 && Array.isArray(bakFile.users));
     const antiga = dbFile.users.find(u => u.email === 'antiga@exemplo.com');
     check('migração preservou campos desconhecidos da conta antiga',
       antiga && antiga.campoExtraDoUsuario === 'preservar' && antiga.state.campoDesconhecido === 123);
