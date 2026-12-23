@@ -133,11 +133,11 @@ for (const arquivo of ['catalog.js', 'app.js', 'estudos.js', 'expansao.js', 'par
     saida.explorarAntes = views.explorar();
     await M.carregarCatalogo(true); await new Promise(res => setTimeout(res, 30));
     saida.explorar = views.explorar();
-    M.dados.filtro = { q: '', area: 'História', nivel: 'Todos' };
+    M.dados.filtro = { q: '', area: 'História', nivel: 'Todos', etapa: 'Todas' };
     saida.explorarHistoria = views.explorar();
-    M.dados.filtro = { q: 'zzz-nada', area: 'Todas', nivel: 'Todos' };
+    M.dados.filtro = { q: 'zzz-nada', area: 'Todas', nivel: 'Todos', etapa: 'Todas' };
     saida.explorarVazio = views.explorar();
-    M.dados.filtro = { q: '', area: 'Todas', nivel: 'Todos' };
+    M.dados.filtro = { q: '', area: 'Todas', nivel: 'Todos', etapa: 'Todas' };
     /* curso publicado sem escolha: tela de modalidade com prévia */
     await M.carregarCurso('programacao-zero', true);
     saida.cursoGate = views.curso('programacao-zero');
@@ -154,8 +154,8 @@ for (const arquivo of ['catalog.js', 'app.js', 'estudos.js', 'expansao.js', 'par
     await M.carregarCurso('historia-brasil', true);
     saida.cursoHistoriaGate = views.curso('historia-brasil');
     /* curso em desenvolvimento: honesto, sem aula inventada */
-    saida.cursoDev = views.curso('ia-prompts');
-    saida.aulaDev = views.aula('ia-prompts|0|0');
+    saida.cursoDev = views.curso('games-mobile');
+    saida.aulaDev = views.aula('games-mobile|0|0');
     /* correção local só com gabarito; sem gabarito não inventa */
     const aulaNorm = M.normAula({ lesson: ${JSON.stringify(AULA)} }, null, 0, 0);
     saida.correcaoSemGabarito = M.corrigirLocal(aulaNorm, { ex1: '0', ex2: 'caixinha' });

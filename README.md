@@ -733,4 +733,20 @@ Login vale **180 dias** com renovação deslizante: token assinado em cookie `ax
 
 ## Etapa 5 · Vida prática
 
-15 cursos publicados: finanças pessoais e dinheiro sob controle, informática básica e celular sem medo, cidadania e direitos, documentos e serviços, comunicação, organização pessoal, saúde e bem-estar, primeiros cuidados, psicologia do dia a dia, cozinha básica, gastronomia em casa, maquiagem e violão. Saúde sem diagnóstico/dose, finanças sem recomendação personalizada e direitos como orientação geral com canais oficiais. Etapas 6–7 do lote retido continuam fora do publicado.
+15 cursos publicados: finanças pessoais e dinheiro sob controle, informática básica e celular sem medo, cidadania e direitos, documentos e serviços, comunicação, organização pessoal, saúde e bem-estar, primeiros cuidados, psicologia do dia a dia, cozinha básica, gastronomia em casa, maquiagem e violão. Saúde sem diagnóstico/dose, finanças sem recomendação personalizada e direitos como orientação geral com canais oficiais. Etapa 7 do lote retido continua fora do publicado.
+
+## Etapa 6 · Formação profissional
+
+18 cursos publicados na etapa: administração de pequeno negócio,
+empreendedorismo do zero, marketing digital e conteúdo, dinheiro do
+negócio, planilhas, programação do zero e primeiro site, criar aplicativos
+sem programar, prompts, design visual e design no Canva, atendimento ao
+cliente, vendas sem pressão, sobrancelhas, confeitaria pra vender, cílios e
+lash lifting e costura do zero. Conteúdo real com modalidades, exercícios
+corrigidos no servidor, prática, avaliação e explicações ilustradas sem IA;
+fontes e licenças por curso/aula. Segurança: higiene/biossegurança e
+alergia em confeitaria e cílios, finanças e empreendedorismo sem promessa
+de lucro, direitos do consumidor e venda sem manipulação, privacidade e
+verificação no uso de IA, direitos de imagem/marca no design e
+acessibilidade/segurança básica na web. `games-mobile` (Etapa 7) segue
+retido fora do publicado.

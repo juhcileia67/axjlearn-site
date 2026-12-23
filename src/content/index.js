@@ -36,6 +36,9 @@ const SPECS = [
   ...require('./cursos-etapa5-informatica-cidadania'),
   ...require('./cursos-etapa5-comunicacao-organizacao'),
   ...require('./cursos-etapa5-saude-vida'),
+  ...require('./cursos-etapa6-lote-revisado'),
+  ...require('./cursos-etapa6-administracao-empreendedorismo'),
+  ...require('./cursos-etapa6-atendimento-profissoes'),
 ];
 /* Cursos completos de áreas diferentes liberados para validação da qualidade
    antes de expandir o catálogo inteiro. Os demais publicados são minicursos
@@ -102,6 +105,16 @@ const ETAPA_POR_CURSO = {
   'beleza-cilios': 6,
   'tecnologia-planilhas': 6,
   'costura-do-zero': 6,
+  'design-canva': 6,
+  'ia-prompts': 6,
+  'programacao-web': 6,
+  'administracao-pequeno-negocio': 6,
+  'empreendedorismo-do-zero': 6,
+  'atendimento-ao-cliente': 6,
+  'vendas-sem-pressao': 6,
+  'programacao-zero': 6,
+  'design-visual-basico': 6,
+  'criar-app-sem-codigo': 6,
 };
 const etapaDe = id => ETAPA_POR_CURSO[id] || 7;
 const VALIDATION_IDS = ['programacao-zero', 'fotografia-com-celular', 'streaming-e-lives', 'ia-no-dia-a-dia', 'lingua-portuguesa'];

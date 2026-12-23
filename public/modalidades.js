@@ -344,7 +344,6 @@
   views.explorar = function () {
     mdCarregarCatalogo();
     const cursos = mdCursos();
-    const publicados = cursos.filter(c => c.status === 'publicado');
     const areas = ['Todas', ...new Set(cursos.map(c => c.area))];
     const niveis = ['Todos', ...new Set(cursos.map(c => c.level))];
     const etapas = ['Todas', ...new Set(cursos.map(c => String(c.etapa || 7)))].sort((a,b)=>a==='Todas'?-1:b==='Todas'?1:+a-+b);
@@ -352,6 +351,7 @@
     const filtrados = cursos.filter(c =>
       (f.area === 'Todas' || c.area === f.area) && (f.nivel === 'Todos' || c.level === f.nivel) && (f.etapa === 'Todas' || String(c.etapa || 7) === f.etapa) &&
       (c.title + ' ' + c.desc + ' ' + c.area + ' ' + c.level + ' ' + (ETAPA_ROTULOS[c.etapa || 7] || '')).toLowerCase().includes(f.q.toLowerCase()));
+    const publicados = filtrados.filter(c => c.status === 'publicado');
     const carregando = mdDados.catalogo.status === 'loading' || mdDados.catalogo.status === 'idle';
     return pageHead('Explorar · tudo gratuito', 'Descobre seu <em>próximo assunto</em>',
       'Cursos de várias áreas e níveis, cada um no seu jeito de aprender. Curso com conteúdo real ganha destaque; o que ainda está sendo construído aparece marcado, sem fingir que está pronto.') +
