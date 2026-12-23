@@ -34,7 +34,22 @@ for (const [id, formato] of Object.entries(ANTIGOS)) {
     c && c.status === 'publicado' && c.formato === formato && c.lessonsCount >= 9 &&
     c.references.length >= 2 && c.finalAssessment.questions.length >= 6);
 }
-check('banco de conteúdo com 19 cursos publicados', COURSES.length === 19 && COURSES.every(c => c.status === 'publicado'));
+check('banco de conteúdo com 31 cursos publicados', COURSES.length === 31 && COURSES.every(c => c.status === 'publicado'));
+/* lote 3: 12 cursos reais de áreas que faltavam */
+const LOTE3 = { 'psicologia-dia':'curso-completo', 'historia-brasil':'curso-completo',
+  'filosofia-e-sociedade':'curso-completo', 'marketing-digital':'curso-completo',
+  'financas-pessoais':'curso-completo', 'tecnologia-planilhas':'curso-completo',
+  'espanhol-zero':'curso-completo', 'desenho-zero':'curso-completo',
+  'costura-do-zero':'curso-completo', 'matematica-zero':'curso-completo',
+  'escolar-ciencias':'curso-completo', 'cotidiano-documentos':'minicurso' };
+for (const [id, formato] of Object.entries(LOTE3)) {
+  const c = COURSES.find(x => x.id === id);
+  check(`lote3 ${id}: publicado, ${formato}, substancial`, c && c.status === 'publicado' &&
+    c.formato === formato && c.lessonsCount >= 8 && c.references.length >= 2 &&
+    c.finalAssessment.questions.length >= 5);
+}
+const idsCatalogo = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'catalog.js'), 'utf8');
+check('catálogo desenhado cobre os 31 reais', COURSES.every(c => idsCatalogo.includes(`id:'${c.id}'`)));
 const areasValidacao = new Set(VALIDATION_IDS.map(id => COURSES.find(c => c.id === id).area));
 check('validação cobre áreas diferentes', areasValidacao.size >= 3);
 
@@ -54,7 +69,7 @@ async function main() {
   try {
     for (let i = 0; i < 50; i++) { try { const h = await req('GET', '/api/health'); if (h.data.ok) break; } catch {} await sleep(100); }
     const health = await req('GET', '/api/health');
-    check('health anuncia banco de conteúdo', health.data.conteudo && health.data.conteudo.cursosPublicados >= 19);
+    check('health anuncia banco de conteúdo', health.data.conteudo && health.data.conteudo.cursosPublicados >= 31);
     check('catálogo sem login é recusado', (await req('GET', '/api/content/catalog')).status === 401);
     const reg = await req('POST', '/api/auth/register', { name: 'Teste', email: 'teste@exemplo.com', password: 'senha-teste-123' });
     check('conta criada', reg.status === 201);

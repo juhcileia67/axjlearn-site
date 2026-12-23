@@ -19,6 +19,10 @@ const SPECS = [
   ...require('./cursos-antigos-idioma-beleza'),
   ...require('./cursos-antigos-dinheiro-cozinha'),
   ...require('./cursos-antigos-escrita-saude'),
+  ...require('./cursos-lote3-humanas'),
+  ...require('./cursos-lote3-negocios'),
+  ...require('./cursos-lote3-idioma-arte'),
+  ...require('./cursos-lote3-escola-vida'),
 ];
 /* Cursos completos de áreas diferentes liberados para validação da qualidade
    antes de expandir o catálogo inteiro. Os demais publicados são minicursos

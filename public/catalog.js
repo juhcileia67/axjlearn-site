@@ -42,7 +42,11 @@ window.AXJ_CATALOG = {
     { id:'escolar-redacao', area:'Escolar', title:'Redação Escolar e ENEM', level:'Escolar', status:'em-desenvolvimento', lessons:null, desc:'Tema, tese, argumento e conclusão dentro do tempo da prova.' },
     { id:'cotidiano-documentos', area:'Cotidiano', title:'Documentos e Serviços sem Travar', level:'Começando', status:'em-desenvolvimento', lessons:null, desc:'RG, CPF, SUS, banco e gov.br passo a passo, sem vergonha.' },
     { id:'tecnologia-planilhas', area:'Tecnologia', title:'Planilhas sem Medo', level:'Intermediário', status:'em-desenvolvimento', lessons:null, desc:'Organizar, somar, filtrar e montar relatório que se lê.' },
-    { id:'programacao-web', area:'Tecnologia', title:'Primeiro Site: HTML, CSS e JavaScript', level:'Intermediário', status:'em-desenvolvimento', lessons:null, desc:'Construir e publicar um site seu, peça por peça.' }
+    { id:'programacao-web', area:'Tecnologia', title:'Primeiro Site: HTML, CSS e JavaScript', level:'Intermediário', status:'em-desenvolvimento', lessons:null, desc:'Construir e publicar um site seu, peça por peça.' },
+    { id:'filosofia-e-sociedade', area:'Filosofia', title:'Filosofia e Sociedade pra Pensar a Vida', level:'Começando', status:'em-desenvolvimento', lessons:null, desc:'Ética, sociedade, liberdade e sentido, sem jargão.' },
+    { id:'costura-do-zero', area:'Moda e Costura', title:'Costura do Zero', level:'Começando', status:'em-desenvolvimento', lessons:null, desc:'Máquina, molde, bainha e primeira peça, com segurança.' },
+    { id:'criar-app-sem-codigo', area:'Tecnologia', title:'Criar Aplicativos sem Programar', level:'Intermediário', status:'em-desenvolvimento', lessons:null, desc:'Montar aplicativo de verdade com ferramentas visuais, tela a tela.' },
+    { id:'criacao-de-jogos-2d', area:'Games', title:'Criação de Jogos 2D', level:'Começando', status:'em-desenvolvimento', lessons:null, desc:'Personagem, fase, colisão e primeiro jogo jogável.' }
   
   ],
   guides: [

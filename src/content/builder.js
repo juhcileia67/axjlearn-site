@@ -12,7 +12,7 @@
    autor/origem/licença; o texto das aulas é autoral AXJLearn. */
 const crypto = require('crypto');
 
-const CONTENT_VERSION = '2026-12-23.3';
+const CONTENT_VERSION = '2026-12-23.4';
 const UPDATED_AT = '2026-12-23';
 const AUTHOR = 'AXJ Creative — conteúdo autoral AXJLearn';
 const OWN_LICENSE = 'Conteúdo próprio AXJLearn (uso dentro da plataforma); referências externas seguem a licença indicada em cada uma';
@@ -59,6 +59,14 @@ const REFERENCES = {
   'gov-br': REF('gov-br', 'Gov.br — serviços públicos federais', 'Governo Federal', 'Gov.br', 'https://www.gov.br/pt-br', 'referência oficial — sem reutilização presumida', 'só referência/link oficial de serviços e documentos'),
   'anvisa': REF('anvisa', 'Anvisa — Agência Nacional de Vigilância Sanitária', 'Anvisa', 'Governo Federal — Anvisa', 'https://www.gov.br/anvisa/pt-br', 'referência oficial — sem reutilização presumida', 'só referência/link oficial (cosméticos, higiene, segurança)'),
   'wikipedia': REF('wikipedia', 'Wikipédia em português', 'Colaboradores da Wikipédia', 'Wikimedia — Wikipédia em português', 'https://pt.wikipedia.org/wiki/P%C3%A1gina_principal', 'CC BY-SA 4.0', 'referência de apoio com atribuição e mesma licença se reutilizar texto'),
+  'ibge': REF('ibge', 'IBGE — Instituto Brasileiro de Geografia e Estatística', 'IBGE', 'Governo Federal — IBGE', 'https://www.ibge.gov.br/', 'referência oficial — sem reutilização presumida', 'só referência/link oficial de dados, mapas e história do Brasil'),
+  'biblioteca-nacional': REF('biblioteca-nacional', 'Biblioteca Nacional — acervo e história', 'Fundação Biblioteca Nacional', 'Governo Federal — Ministério da Cultura', 'https://www.gov.br/bn/pt-br', 'referência oficial — sem reutilização presumida', 'só referência/link oficial de acervo histórico'),
+  'cfp': REF('cfp', 'Conselho Federal de Psicologia', 'Conselho Federal de Psicologia', 'CFP', 'https://site.cfp.org.br/', 'referência — sem reutilização presumida', 'só referência/link sobre profissão e cuidado em saúde mental; não substitui atendimento'),
+  'cervantes': REF('cervantes', 'Instituto Cervantes — espanhol', 'Instituto Cervantes', 'Instituto Cervantes', 'https://www.cervantes.es/', 'referência — sem reutilização presumida', 'só referência/link de apoio ao estudo do espanhol'),
+  'rae': REF('rae', 'Real Academia Española — dicionário', 'Real Academia Española', 'RAE', 'https://dle.rae.es/', 'referência — sem reutilização presumida', 'só consulta/link de dicionário do espanhol'),
+  'khan-academy': REF('khan-academy', 'Khan Academy — aulas abertas', 'Khan Academy', 'Khan Academy', 'https://pt.khanacademy.org/', 'CC BY-NC-SA (conferir o material)', 'leitura/exercício de apoio por link; reutilização só conforme a licença do item'),
+  'google-planilhas': REF('google-planilhas', 'Ajuda do Planilhas Google', 'Google', 'Google — Central de Ajuda', 'https://support.google.com/docs/topic/9054603', 'referência oficial do produto — sem reutilização presumida', 'só referência/link de ajuda oficial'),
+  'libreoffice': REF('libreoffice', 'LibreOffice — ajuda e documentação', 'The Document Foundation', 'LibreOffice', 'https://help.libreoffice.org/latest/pt-BR/text/scalc/main0000.html', 'documentação livre (conferir a página)', 'documentação de apoio por link'),
 };
 const refById = id => REFERENCES[id] || null;
 
