@@ -32,7 +32,7 @@ const AXIA_RATE_LIMIT = Math.min(1000, Math.max(1, Number(process.env.AXIA_RATE_
 const DATABASE_URL = String(process.env.DATABASE_URL || '').trim();
 const DATABASE_URL_CONFIGURED = Boolean(DATABASE_URL);
 const SCHEMA_VERSION = 10;
-const ASSET_VERSION = '20261223-24';
+const ASSET_VERSION = '20261223-25';
 const { createStudies } = require('./src/studies');
 const { createExpansion } = require('./src/expansion');
 const { createParte2 } = require('./src/parte2');
@@ -419,7 +419,7 @@ function cleanMessages(raw, max = 200) {
     if (!m || !['user', 'assistant'].includes(m.role)) continue;
     const content = clean(m.content, 8000);
     if (!content) continue;
-    out.push({ role: m.role, content, ...(m.at ? { at: Number(m.at) || undefined } : {}) });
+    out.push({ role: m.role, content, ...(clean(m.id, 80) ? { id: clean(m.id, 80) } : {}), ...(m.at ? { at: Number(m.at) || undefined } : {}), ...(m.limitation ? { limitation: clean(m.limitation, 300) } : {}) });
   }
   return out;
 }
@@ -428,16 +428,21 @@ function publicConversation(c) {
 }
 function normalizeConversation(user, raw, existing) {
   const now = Date.now();
-  const messages = raw.messages !== undefined ? cleanMessages(raw.messages) : (existing ? existing.messages : []);
+  let messages = raw.messages !== undefined ? cleanMessages(raw.messages) : (existing ? existing.messages : []);
   if (messages === null) return null;
+  if (existing && raw.messages !== undefined && raw.substituir !== true) {
+    const mapa = new Map();
+    for (const m of [...(existing.messages || []), ...messages]) mapa.set(m.id || [m.role, m.at || '', m.content].join('|'), m);
+    messages = [...mapa.values()].sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0)).slice(-200);
+  }
   const firstUser = (messages || []).find(m => m.role === 'user');
   return {
     id: existing ? existing.id : (clean(raw.id, 80) || crypto.randomUUID()),
-    title: clean(raw.title, 120) || (existing && existing.title) || (firstUser ? firstUser.content.slice(0, 60) : 'Nova conversa'),
+    title: (existing && Number(raw.updatedAt) && Number(raw.updatedAt) < Number(existing.updatedAt) ? existing.title : clean(raw.title, 120)) || (existing && existing.title) || (firstUser ? firstUser.content.slice(0, 60) : 'Nova conversa'),
     messages: messages || [],
     context: raw.context && typeof raw.context === 'object' ? raw.context : (existing ? existing.context : {}),
     createdAt: existing ? existing.createdAt : (Number(raw.createdAt) || now),
-    updatedAt: Number(raw.updatedAt) || now,
+    updatedAt: Math.max(Number(raw.updatedAt) || 0, existing ? Number(existing.updatedAt) || 0 : 0) || now,
   };
 }
 function mergeConversations(user, incoming) {
@@ -449,7 +454,6 @@ function mergeConversations(user, incoming) {
     const tomb = id ? (user.deletedConversations || []).find(t => t.id === id) : null;
     if (tomb && !existing && !(Number(raw.updatedAt) > Number(tomb.deletedAt))) continue; // apagada não ressuscita em sync velho
     if (tomb && Number(raw.updatedAt) > Number(tomb.deletedAt)) user.deletedConversations = user.deletedConversations.filter(t => t.id !== id);
-    if (existing && Number(raw.updatedAt) && Number(raw.updatedAt) < Number(existing.updatedAt)) continue; // versão antiga não sobrescreve
     const conv = normalizeConversation(user, raw, existing);
     if (!conv) continue;
     if (existing) Object.assign(existing, conv);
@@ -1325,7 +1329,7 @@ async function api(req, res, url) {
     if (Array.isArray(u.deletedConversations)) u.deletedConversations = u.deletedConversations.filter(t => t.id !== conv.id);
     const existing = u.conversations.find(c => c.id === conv.id);
     if (existing) { // POST com id conhecido = upsert por updatedAt
-      if (!Number(b.updatedAt) || Number(b.updatedAt) >= Number(existing.updatedAt)) Object.assign(existing, conv);
+      Object.assign(existing, conv);
       saveDb();
       return sendJson(req, res, 200, { ok: true, conversation: publicConversation(existing) });
     }
@@ -1342,9 +1346,6 @@ async function api(req, res, url) {
     if (req.method === 'GET') return sendJson(req, res, 200, { ok: true, conversation: publicConversation(conv) });
     if (req.method === 'PUT') {
       const b = await readBody(req, 1024 * 1024);
-      if (Number(b.updatedAt) && Number(b.updatedAt) < Number(conv.updatedAt)) {
-        return sendJson(req, res, 200, { ok: true, conversation: publicConversation(conv), merged: true, limitation: 'Versão enviada era mais antiga que a do servidor; mantive a mais nova.' });
-      }
       const updated = normalizeConversation(u, { ...b, id: conv.id }, conv);
       if (!updated) return sendJson(req, res, 400, { erro: 'Conversa inválida (máximo 200 mensagens de 8 mil caracteres).' });
       Object.assign(conv, updated, { updatedAt: Date.now() });

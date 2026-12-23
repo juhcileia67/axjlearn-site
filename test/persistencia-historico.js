@@ -1,0 +1,14 @@
+'use strict';
+const fs=require('fs'),assert=require('assert');
+const app=fs.readFileSync('public/app.js','utf8'),srv=fs.readFileSync('server.js','utf8');
+let n=0;const ok=(name,cond)=>{assert(cond,name);n++;console.log('ok -',name);};
+ok('pergunta salva local antes da rede',app.indexOf('registrarMensagem(conv, { role: \'user\'')<app.indexOf('const historico = conv.messages'));
+ok('bolha usa conversa da conta',app.includes("id: 'bolha-axia'")&&app.includes('registrarMensagem(convBolha'));
+ok('bolha migra histórico antigo',app.includes("localStorage.getItem('axjlearn-bolha')"));
+ok('sync conversa idempotente com id',app.includes("body: JSON.stringify({ id, title: c.title"));
+ok('retry conversas e estado',app.includes('agendarRetryConversas')&&app.includes('agendarRetrySync')&&app.includes('axjlearn-state-pendente'));
+ok('merge local pendente preserva dados',app.includes('pendente ? { ...(remoto.progress')&&app.includes('unirMensagens(remota.messages, local.messages)'));
+ok('conversa ativa persiste',app.includes('axjlearn-conversa-ativa'));
+ok('servidor une mensagens',srv.includes("raw.substituir !== true")&&srv.includes('mapa.set(m.id'));
+ok('logout tenta sincronizar antes',app.indexOf('await sincronizarConversasPendentes')<app.indexOf("api('/api/auth/logout'"));
+console.log(n+' verificações OK');

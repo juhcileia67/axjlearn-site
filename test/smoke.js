@@ -267,9 +267,9 @@ async function sseEvents(res) {
     check('Android (Bearer) lista as conversas da mesma conta', r.ok && d.conversations.some(c => c.id === convId));
     r = await put(BASE, '/api/conversations/' + convId, { title: 'Título novo', messages: [{ role: 'user', content: 'oi' }, { role: 'assistant', content: 'olá' }] }, { Cookie: cookie });
     d = await r.json();
-    check('atualiza conversa (título/mensagens/updatedAt)', r.ok && d.conversation.title === 'Título novo' && d.conversation.messages.length === 2 && d.conversation.updatedAt > 0);
+    check('atualiza conversa (título/mensagens/updatedAt)', r.ok && d.conversation.title === 'Título novo' && d.conversation.messages.length === 3 && d.conversation.messages.some(m => m.content === 'oi AXIA') && d.conversation.updatedAt > 0);
     r = await put(BASE, '/api/conversations/' + convId, { title: 'Versão velha', updatedAt: 1 }, { Cookie: cookie }); d = await r.json();
-    check('PUT antigo não sobrescreve conversa mais nova', r.ok && d.conversation.title === 'Título novo' && !!d.limitation);
+    check('PUT antigo não sobrescreve título nem apaga mensagens', r.ok && d.conversation.title === 'Título novo' && d.conversation.messages.length === 3);
     r = await post(BASE, '/api/auth/register', { name: 'Outra', email: 'outra@exemplo.com', password: 'senha-outra-123' });
     const cookieOutra = (r.headers.get('set-cookie') || '').split(';')[0];
     r = await fetch(BASE + '/api/conversations/' + convId, { headers: { Cookie: cookieOutra } });

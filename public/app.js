@@ -101,7 +101,8 @@ const qualquerCurso = id => meuCurso(id) || cursoCatalogo(id);
 
 /* ---------- sincronização honesta ---------- */
 let syncEstado = navigator.onLine === false ? 'offline' : 'ok';
-let syncTimer = null;
+let syncTimer = null, syncRetryTimer = null, syncTentativas = 0;
+const estadoPendente = () => { try { return !!localStorage.getItem('axjlearn-state-pendente'); } catch { return false; } };
 function mostrarSync() {
   const pill = $('#syncPill'); if (!pill) return;
   pill.hidden = !user;
@@ -117,20 +118,32 @@ async function api(path, opts) {
   return data;
 }
 async function pushSync() {
-  if (!user) return;
-  if (navigator.onLine === false) { syncEstado = 'offline'; mostrarSync(); return; }
+  if (!user) return false;
+  if (navigator.onLine === false) { syncEstado = 'offline'; mostrarSync(); agendarRetrySync(); return false; }
   syncEstado = 'salvando'; mostrarSync();
+  const enviadoEm = state.updatedAt;
   const corpo = JSON.stringify({ state, prefs: state.prefs, updatedAt: state.updatedAt });
-  try { await api('/api/sync', { method: 'PUT', body: corpo }); syncEstado = 'ok'; }
+  let ok = false;
+  try { await api('/api/sync', { method: 'PUT', body: corpo }); ok = true; }
   catch {
-    try { await api('/api/state', { method: 'PUT', body: JSON.stringify({ state }) }); syncEstado = 'ok'; }
-    catch { syncEstado = 'offline'; }
+    try { await api('/api/state', { method: 'PUT', body: JSON.stringify({ state }) }); ok = true; } catch {}
   }
+  if (ok) {
+    syncEstado = 'ok'; syncTentativas = 0; clearTimeout(syncRetryTimer);
+    try { if (state.updatedAt === enviadoEm) localStorage.removeItem('axjlearn-state-pendente'); } catch {}
+    if (estadoPendente()) agendarRetrySync(300);
+  } else { syncEstado = 'offline'; agendarRetrySync(); }
   mostrarSync();
+  return ok;
+}
+function agendarRetrySync(ms) {
+  clearTimeout(syncRetryTimer);
+  const espera = ms || Math.min(60000, 3000 * Math.pow(2, Math.min(syncTentativas++, 4)));
+  syncRetryTimer = setTimeout(() => { if (user && estadoPendente()) pushSync(); }, espera);
 }
 function saveState(imediato) {
   state.updatedAt = Date.now();
-  try { localStorage.setItem('axjlearn-state', JSON.stringify(state)); } catch {}
+  try { localStorage.setItem('axjlearn-state', JSON.stringify(state)); localStorage.setItem('axjlearn-state-pendente', String(state.updatedAt)); } catch {}
   if (!user) return Promise.resolve();
   clearTimeout(syncTimer);
   if (imediato) return pushSync();
@@ -139,14 +152,22 @@ function saveState(imediato) {
 }
 function mesclarEstado(remoto) {
   if (!remoto || typeof remoto !== 'object') return;
-  const local = state;
+  const local = state, pendente = estadoPendente();
   const base = { ...emptyState(), ...remoto };
-  /* campos novos: se o servidor ainda não conhece, o local não se perde */
-  for (const campo of ['myCourses', 'goals', 'notes', 'projects', 'saved', 'communityPosts']) {
-    if ((!base[campo] || !base[campo].length) && local[campo] && local[campo].length) base[campo] = local[campo];
+  const chave = x => x && typeof x === 'object' ? String(x.id || x.courseId || x.title || JSON.stringify(x)) : String(x);
+  for (const campo of ['myCourses', 'goals', 'notes', 'projects', 'saved', 'communityPosts', 'achievements', 'certificates']) {
+    const mapa = new Map();
+    for (const x of (Array.isArray(base[campo]) ? base[campo] : [])) mapa.set(chave(x), x);
+    for (const x of (Array.isArray(local[campo]) ? local[campo] : [])) {
+      const k = chave(x);
+      if (!mapa.has(k) || pendente) mapa.set(k, x);
+    }
+    base[campo] = [...mapa.values()];
   }
-  base.prefs = { ...emptyState().prefs, ...(local.prefs || {}), ...(remoto.prefs || {}) };
-  base.progress = { ...(local.progress || {}), ...(remoto.progress || {}) };
+  base.prefs = { ...emptyState().prefs, ...(remoto.prefs || {}), ...(pendente ? (local.prefs || {}) : {}) };
+  base.progress = pendente ? { ...(remoto.progress || {}), ...(local.progress || {}) } : { ...(local.progress || {}), ...(remoto.progress || {}) };
+  base.profile = pendente ? { ...(remoto.profile || {}), ...(local.profile || {}) } : { ...(local.profile || {}), ...(remoto.profile || {}) };
+  base.updatedAt = Math.max(Number(local.updatedAt) || 0, Number(remoto.updatedAt) || 0) || null;
   state = base;
   try { localStorage.setItem('axjlearn-state', JSON.stringify(state)); } catch {}
 }
@@ -162,7 +183,8 @@ async function pullSync() {
   }
   mostrarSync();
 }
-window.addEventListener('online', () => { syncEstado = 'ok'; mostrarSync(); pushSync(); });
+window.addEventListener('online', () => { syncEstado = 'ok'; mostrarSync(); pushSync(); if (typeof sincronizarConversasPendentes === 'function') sincronizarConversasPendentes(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && user) { if (estadoPendente()) pushSync(); if (typeof sincronizarConversasPendentes === 'function') sincronizarConversasPendentes(); } });
 window.addEventListener('offline', () => { syncEstado = 'offline'; mostrarSync(); });
 
 /* ---------- tema claro/escuro ---------- */
@@ -457,18 +479,47 @@ const msgHtml = m => `<div class="msg ${m.role === 'user' ? 'eu' : 'axia'}">${(m
 /* ---------- conversas (sincronizadas, com cópia local) ---------- */
 let conversas = [];
 try { conversas = JSON.parse(localStorage.getItem('axjlearn-conversas') || '[]'); } catch { conversas = []; }
-let conversaAtivaId = conversas[0] ? conversas[0].id : null;
-let conversasServidorOk = null; /* null = não sabemos ainda */
+if (!Array.isArray(conversas)) conversas = [];
+let conversaAtivaId = null;
+try { conversaAtivaId = localStorage.getItem('axjlearn-conversa-ativa') || (conversas[0] && conversas[0].id) || null; } catch { conversaAtivaId = conversas[0] ? conversas[0].id : null; }
+let conversasServidorOk = null, conversasRetryTimer = null, conversasTentativas = 0;
+const msgChave = m => m.id || [m.role, m.at || '', m.content].join('|');
+function unirMensagens(a, b) {
+  const mapa = new Map();
+  for (const m of [...(a || []), ...(b || [])]) if (m && m.content) mapa.set(msgChave(m), m);
+  return [...mapa.values()].sort((x, y) => (Number(x.at) || 0) - (Number(y.at) || 0)).slice(-200);
+}
 function salvarConversasLocal() {
-  try { localStorage.setItem('axjlearn-conversas', JSON.stringify(conversas.slice(0, 30))); } catch {}
+  try {
+    const leves = conversas.slice(0, 50).map(c => ({ ...c, messages: (c.messages || []).map(m => ({ ...m, attachments: (m.attachments || []).map(a => ({ name: a.name })) })) }));
+    localStorage.setItem('axjlearn-conversas', JSON.stringify(leves));
+    if (conversaAtivaId) localStorage.setItem('axjlearn-conversa-ativa', conversaAtivaId);
+  } catch {}
 }
 const conversaAtiva = () => conversas.find(c => c.id === conversaAtivaId) || null;
-function novaConversa(titulo) {
-  const c = { id: uid('conv'), title: titulo || 'Conversa nova', messages: [], updatedAt: Date.now(), serverId: null };
-  conversas.unshift(c);
-  conversaAtivaId = c.id;
-  salvarConversasLocal();
+function novaConversa(titulo, fixaId) {
+  const c = { id: fixaId || uid('conv'), title: titulo || 'Conversa nova', messages: [], updatedAt: Date.now(), serverId: null, pendente: true };
+  conversas.unshift(c); conversaAtivaId = c.id; salvarConversasLocal();
   return c;
+}
+function conversaBolha() {
+  let c = conversas.find(x => x.id === 'bolha-axia' || x.serverId === 'bolha-axia');
+  if (!c) {
+    c = { id: 'bolha-axia', title: 'AXIA do canto', messages: [], updatedAt: Date.now(), serverId: null, pendente: false };
+    try {
+      const antigas = JSON.parse(localStorage.getItem('axjlearn-bolha') || '[]');
+      if (Array.isArray(antigas) && antigas.length) { c.messages = antigas; c.pendente = true; }
+    } catch {}
+    conversas.unshift(c);
+  }
+  return c;
+}
+function registrarMensagem(c, m) {
+  const msg = { id: uid('msg'), at: Date.now(), ...m };
+  c.messages = unirMensagens(c.messages, [msg]);
+  c.updatedAt = Date.now(); c.pendente = true;
+  salvarConversasLocal(); /* salva ANTES de qualquer rede: cair a conexão não apaga a pergunta */
+  return msg;
 }
 async function carregarConversas() {
   if (!user) return;
@@ -476,37 +527,53 @@ async function carregarConversas() {
     const d = await api('/api/conversations');
     const lista = Array.isArray(d) ? d : (d.conversations || d.items || []);
     conversasServidorOk = true;
-    if (lista.length) {
-      const locaisSemServidor = conversas.filter(c => !c.serverId && c.messages.length);
-      conversas = lista.map(c => ({
-        id: c.id, serverId: c.id, title: c.title || 'Conversa',
-        messages: Array.isArray(c.messages) ? c.messages : [], updatedAt: c.updatedAt || Date.now()
-      })).concat(locaisSemServidor);
-      if (!conversaAtiva()) conversaAtivaId = conversas[0] ? conversas[0].id : null;
-      salvarConversasLocal();
+    const locais = new Map(conversas.map(c => [c.serverId || c.id, c]));
+    for (const remota of lista) {
+      const local = locais.get(remota.id);
+      if (local) {
+        local.serverId = remota.id;
+        local.messages = unirMensagens(remota.messages, local.messages);
+        local.updatedAt = Math.max(Number(local.updatedAt) || 0, Number(remota.updatedAt) || 0);
+        if (!local.pendente) local.title = remota.title || local.title;
+        locais.delete(remota.id);
+      } else {
+        conversas.push({ id: remota.id, serverId: remota.id, title: remota.title || 'Conversa', messages: remota.messages || [], updatedAt: remota.updatedAt || Date.now(), pendente: false });
+      }
     }
+    conversas.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    if (!conversaAtiva()) conversaAtivaId = conversas[0] ? conversas[0].id : null;
+    salvarConversasLocal();
   } catch { conversasServidorOk = false; }
+  sincronizarConversasPendentes();
+}
+function agendarRetryConversas() {
+  clearTimeout(conversasRetryTimer);
+  const espera = Math.min(60000, 3000 * Math.pow(2, Math.min(conversasTentativas++, 4)));
+  conversasRetryTimer = setTimeout(sincronizarConversasPendentes, espera);
 }
 async function sincronizarConversa(c) {
   salvarConversasLocal();
-  if (!user || conversasServidorOk === false) return;
+  if (!user || !c.messages.length) return true;
   try {
-    if (!c.serverId) {
-      const d = await api('/api/conversations', { method: 'POST', body: JSON.stringify({ title: c.title, messages: c.messages }) });
-      const criada = d.conversation || d;
-      if (criada && criada.id) { c.serverId = criada.id; }
-      conversasServidorOk = true;
-    } else {
-      await api('/api/conversations/' + encodeURIComponent(c.serverId), { method: 'PUT', body: JSON.stringify({ title: c.title, messages: c.messages }) });
-    }
-  } catch { conversasServidorOk = false; }
-  salvarConversasLocal();
+    const id = c.serverId || c.id;
+    const d = await api('/api/conversations', { method: 'POST', body: JSON.stringify({ id, title: c.title, messages: c.messages, updatedAt: c.updatedAt }) });
+    const criada = d.conversation || d;
+    if (criada && criada.id) c.serverId = criada.id;
+    c.pendente = false; conversasServidorOk = true; conversasTentativas = 0;
+    salvarConversasLocal();
+    return true;
+  } catch { c.pendente = true; conversasServidorOk = false; salvarConversasLocal(); agendarRetryConversas(); return false; }
+}
+async function sincronizarConversasPendentes() {
+  if (!user) return;
+  for (const c of conversas.filter(x => x.pendente && x.messages.length)) await sincronizarConversa(c);
 }
 async function apagarConversa(c) {
   conversas = conversas.filter(x => x.id !== c.id);
   if (conversaAtivaId === c.id) conversaAtivaId = conversas[0] ? conversas[0].id : null;
   salvarConversasLocal();
-  if (c.serverId) { try { await api('/api/conversations/' + encodeURIComponent(c.serverId), { method: 'DELETE' }); } catch {} }
+  const id = c.serverId || c.id;
+  if (id) { try { await api('/api/conversations/' + encodeURIComponent(id), { method: 'DELETE' }); } catch {} }
 }
 
 /* ---------- memória autorizada ---------- */
@@ -1029,7 +1096,7 @@ const views = {
     const feita = meu ? (c.progress || {})[mi + ':' + ai] === 'done' : state.progress[`aula:${id}:${mi}:${ai}`] === 'done';
     const proxima = proximaAula(id, modulos, mi, ai);
     return `<div class="aula-corpo">
-    <button class="link-seta" data-course="${id}">${icone('voltar')} ${esc(c.title)}</button>
+    <button class="link-seta" data-course="${id}">${icone('voltar')} ${esc(c.title)}${c.pendente ? ' · guardando…' : ''}</button>
     <header class="pagina-cabeca" style="padding-top:14px">
       <span class="eyebrow"><i></i> Módulo ${mi + 1} · ${esc(modulo.titulo)} · aula ${ai + 1}</span>
       <h1 style="font-size:clamp(1.7rem,5vw,2.6rem)">${esc(aula.titulo)}</h1>
@@ -1099,7 +1166,7 @@ const views = {
         <button class="btn" id="novaConversa" style="width:100%">${icone('mais')} Nova conversa</button>
         <div class="conversas-lista" style="margin-top:10px">
           ${conversas.length ? conversas.map(c => `<div class="conversa-item ${c.id === conversaAtivaId ? 'ativa' : ''}">
-            <button type="button" data-conversa="${c.id}" style="border:0;background:transparent;color:inherit;font:inherit;font-weight:600;flex:1;text-align:left;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.title)}</button>
+            <button type="button" data-conversa="${c.id}" style="border:0;background:transparent;color:inherit;font:inherit;font-weight:600;flex:1;text-align:left;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.title)}${c.pendente ? ' · guardando…' : ''}</button>
             <button type="button" class="apagar" data-apagar-conversa="${c.id}" aria-label="Apagar conversa ${esc(c.title)}">${icone('lixo')}</button>
           </div>`).join('') : '<p class="sub" style="padding:8px">Nenhuma conversa ainda.</p>'}
         </div>
@@ -1389,8 +1456,8 @@ async function enviarMensagem(texto, attachments) {
   let conv = conversaAtiva();
   if (!conv) conv = novaConversa(texto.slice(0, 42) || 'Conversa nova');
   if (!conv.messages.length) conv.title = texto.slice(0, 42) || conv.title;
-  conv.messages.push({ role: 'user', content: texto, attachments: (attachments || []).filter(a => a.dataUrl).map(a => ({ name: a.name, dataUrl: a.dataUrl })) });
-  conv.updatedAt = Date.now();
+  registrarMensagem(conv, { role: 'user', content: texto, attachments: (attachments || []).filter(a => a.dataUrl).map(a => ({ name: a.name, dataUrl: a.dataUrl })) });
+  sincronizarConversa(conv);
   const caixa = $('#chatMsgs');
   if (caixa) {
     caixa.innerHTML = conv.messages.map(msgHtml).join('') + '<div class="msg axia digitando" id="msgDigitando" aria-label="AXIA escrevendo"><i></i><i></i><i></i></div>';
@@ -1403,9 +1470,9 @@ async function enviarMensagem(texto, attachments) {
       if (alvo) { alvo.classList.remove('digitando'); alvo.innerHTML = formatarTexto(parcial); }
       if (caixa) caixa.scrollTop = caixa.scrollHeight;
     });
-    conv.messages.push({ role: 'assistant', content: r.text, limitation: r.limitation || null });
+    registrarMensagem(conv, { role: 'assistant', content: r.text, limitation: r.limitation || null });
   } catch (err) {
-    conv.messages.push({ role: 'assistant', content: err.message, limitation: 'Não consegui responder agora — tenta de novo em instantes.' });
+    registrarMensagem(conv, { role: 'assistant', content: err.message, limitation: 'Não consegui responder agora — sua pergunta ficou guardada no histórico. Tenta de novo em instantes.' });
   }
   conv.updatedAt = Date.now();
   sincronizarConversa(conv);
@@ -1520,7 +1587,7 @@ function bindView() {
   });
   const nova = $('#novaConversa');
   if (nova) nova.onclick = () => { novaConversa(); render(); const c = $('#formChatTexto'); if (c) c.focus(); };
-  $$('[data-conversa]').forEach(b => b.onclick = () => { conversaAtivaId = b.dataset.conversa; render(); });
+  $$('[data-conversa]').forEach(b => b.onclick = () => { conversaAtivaId = b.dataset.conversa; salvarConversasLocal(); render(); const cx = $('#chatMsgs'); if (cx) cx.scrollTop = cx.scrollHeight; });
   $$('[data-apagar-conversa]').forEach(b => b.onclick = async () => {
     const c = conversas.find(x => x.id === b.dataset.apagarConversa);
     if (c) { await apagarConversa(c); render(); toast('Conversa apagada.'); }
@@ -1729,11 +1796,10 @@ function bindCards() {
 }
 
 /* ---------- bolha flutuante do site ---------- */
-let bolhaMsgs = [];
-try { bolhaMsgs = JSON.parse(localStorage.getItem('axjlearn-bolha') || '[]'); } catch { bolhaMsgs = []; }
+const bolhaMsgs = () => conversaBolha().messages;
 function renderBolhaMsgs() {
   const box = $('#bolhaMsgs'); if (!box) return;
-  box.innerHTML = bolhaMsgs.map(msgHtml).join('')
+  box.innerHTML = bolhaMsgs().map(msgHtml).join('')
     || '<div class="msg axia">Oi! Eu sou a AXIA. Pode conversar comigo aqui, sem sair do que você está fazendo — em curso eu guio sem dar resposta pronta, no dia a dia respondo direto.</div>';
   box.scrollTop = box.scrollHeight;
 }
@@ -1810,11 +1876,12 @@ function initBolha() {
       else if (acao === 'planejamento') { painel.hidden = true; if (typeof estudosTab !== 'undefined') estudosTab = 'planejamento'; go('estudos'); }
       else if (acao === 'completa') { painel.hidden = true; go('axia'); }
       else if (acao === 'ouvir') {
-        const ultima = [...bolhaMsgs].reverse().find(m => m.role === 'assistant');
+        const ultima = [...bolhaMsgs()].reverse().find(m => m.role === 'assistant');
         ouvirTexto(ultima ? ultima.content : '');
       } else if (acao === 'limpar') {
-        bolhaMsgs = [];
+        const c = conversaBolha(); c.messages = []; c.updatedAt = Date.now(); c.pendente = false; salvarConversasLocal();
         try { localStorage.removeItem('axjlearn-bolha'); } catch {}
+        if (user) api('/api/conversations', { method: 'POST', body: JSON.stringify({ id: 'bolha-axia', title: c.title, messages: [], updatedAt: c.updatedAt, substituir: true }) }).catch(() => {});
         renderBolhaMsgs();
       }
     });
@@ -1827,24 +1894,25 @@ function initBolha() {
     if (!txt && !anexosBolha.length) return;
     campo.value = '';
     const attachments = anexosParaEnvio(anexosBolha);
-    bolhaMsgs.push({ role: 'user', content: txt || 'Olha esse anexo pra mim?', attachments: attachments.filter(a => a.dataUrl) });
+    const convBolha = conversaBolha();
+    registrarMensagem(convBolha, { role: 'user', content: txt || 'Olha esse anexo pra mim?', attachments: attachments.filter(a => a.dataUrl) });
+    sincronizarConversa(convBolha);
     anexosBolha = []; renderAnexos();
     renderBolhaMsgs();
     const box = $('#bolhaMsgs');
     box.insertAdjacentHTML('beforeend', '<div class="msg axia digitando" id="bolhaDigitando"><i></i><i></i><i></i></div>');
     box.scrollTop = box.scrollHeight;
     try {
-      const r = await askAxia(bolhaMsgs.slice(-12).map(m => ({ role: m.role, content: m.content })), contextoAtual, attachments, parcial => {
+      const r = await askAxia(convBolha.messages.slice(-12).map(m => ({ role: m.role, content: m.content })), contextoAtual, attachments, parcial => {
         const alvo = $('#bolhaDigitando');
         if (alvo) { alvo.classList.remove('digitando'); alvo.innerHTML = formatarTexto(parcial); }
         box.scrollTop = box.scrollHeight;
       });
-      bolhaMsgs.push({ role: 'assistant', content: r.text, limitation: r.limitation || null });
+      registrarMensagem(convBolha, { role: 'assistant', content: r.text, limitation: r.limitation || null });
     } catch (err) {
-      bolhaMsgs.push({ role: 'assistant', content: err.message, limitation: 'Não consegui responder agora — tenta de novo em instantes.' });
+      registrarMensagem(convBolha, { role: 'assistant', content: err.message, limitation: 'Não consegui responder agora — sua pergunta ficou guardada no histórico. Tenta de novo em instantes.' });
     }
-    bolhaMsgs = bolhaMsgs.slice(-40);
-    try { localStorage.setItem('axjlearn-bolha', JSON.stringify(bolhaMsgs)); } catch {}
+    sincronizarConversa(convBolha);
     renderBolhaMsgs();
   };
   let drag = null;
@@ -1949,7 +2017,7 @@ async function handleGoogleCredential(response) {
 }
 async function afterLogin(d) {
   try { if (user) localStorage.setItem('axjlearn-conta-hint', user.name.split(' ')[0]); } catch {}
-  await pullSync();
+  await pullSync(); if (estadoPendente()) pushSync();
   await Promise.all([carregarConversas(), carregarMemoria(),
     typeof carregarEstudos === 'function' ? carregarEstudos() : Promise.resolve()]);
   if (state.prefs.theme) aplicarTema(state.prefs.theme, false);
@@ -1982,6 +2050,7 @@ async function showReturnToApp(pairing) {
   render();
 }
 async function sairDaConta() {
+  if (user) { await pushSync().catch(() => {}); await sincronizarConversasPendentes().catch(() => {}); if ((estadoPendente() || conversas.some(c => c.pendente)) && !confirm('Ainda há coisas guardadas só neste aparelho esperando conexão. Sair agora apaga essa cópia local. Quer sair mesmo assim?')) return; }
   await api('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
   /* Aparelho compartilhado: nada pessoal fica pra próxima conta.
      Preserva só o tema (preferência visual, sem dado da pessoa). */
@@ -1999,7 +2068,7 @@ async function sairDaConta() {
     }
     if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).catch(() => {});
   } catch {}
-  conversas = []; conversaAtivaId = null; bolhaMsgs = [];
+  conversas = []; conversaAtivaId = null;
   state = emptyState();
   user = null; view = 'apresentacao'; param = null;
   contextoAtual = { modo: 'cotidiano', tela: 'apresentacao' };
@@ -2099,7 +2168,7 @@ const bootTimer = setTimeout(() => {
     try { if (user) localStorage.setItem('axjlearn-conta-hint', user.name.split(' ')[0]); else localStorage.removeItem('axjlearn-conta-hint'); } catch {}
     axiaLigada = !!me.axiaLigada; googleLigado = !!me.googleLigado;
     if (user) {
-      await pullSync();
+      await pullSync(); if (estadoPendente()) pushSync();
       await Promise.all([carregarConversas(), carregarMemoria(),
         typeof carregarEstudos === 'function' ? carregarEstudos() : Promise.resolve()]);
       if (state.prefs.theme) aplicarTema(state.prefs.theme, false);
