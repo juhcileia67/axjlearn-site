@@ -612,3 +612,55 @@ conta (JSONB), importando o arquivo atual uma vez. Atenção honesta:
 `DATABASE_URL` cadastrada sozinha **ainda não troca o banco** — o
 `/api/health` avisa isso em `persistence.note` até a migração ser ativada no
 código. Nada de pagamento em nenhuma etapa.
+
+## Etapa 1 — base educacional (banco de conteúdo, cursos reais, curadoria)
+
+Site primeiro, por incrementos publicáveis; Android só no final, com a API
+compatível. Cursos oficiais são conteúdo autoral preparado, revisado e
+guardado no servidor (`src/content/`), independentes de IA generativa:
+estudar, praticar, corrigir, avaliar e progredir funciona sem a AXIA, que
+complementa como professora contextual sem dar resposta na lata.
+
+Formatos honestos, extensão ditada pelo assunto (nunca molde fixo):
+**minicurso** (recorte curto), **curso completo** (formação substancial,
+4+ módulos/12+ aulas/teoria aprofundada/avaliação 6+), **curso aprofundado**
+(24+ aulas) e **trilha de formação**. O validador editorial
+(`validateCourse`) barra aula genérica/duplicada/rasa e curso completo
+abaixo do nível — nesse caso o curso fica rascunho, não publicado fingido.
+Cursos completos de áreas diferentes liberados para validação da qualidade
+antes de expandir o catálogo: Programação do Zero, Fotografia com o
+Celular, Streaming e Lives sem Travar e Inteligência Artificial no Dia a
+Dia. Os demais publicados são minicursos rotulados como minicurso.
+
+API (autenticada, sessão ou Bearer do aplicativo):
+`GET /api/content/catalog`, `GET /api/content/courses/:id`,
+`GET .../lessons/:lessonId` (sem gabarito),
+`POST .../lessons/:lessonId/exercises/grade` (correção + resolução comentada),
+`POST .../enroll`, `PUT .../modality`, `PUT .../progress`
+(marcar feita ≠ domínio; percentual conta aprendizagem demonstrada),
+`POST .../lessons/:lessonId/submissions`,
+`GET|POST .../final-assessment` (certificado só com domínio ≥ 70),
+`GET /api/content/sources` e `POST /api/content/curation/search`.
+Schema v6 acrescenta `content` por conta (matrícula/modalidade/progresso/
+envios); sync só aceita campos do aluno — domínio e certificado são do
+servidor. A tela **Fontes e curadoria** mostra autoria, origem, licença,
+versão e revisão de cada curso, os passos da curadoria e as restrições de
+cada fonte (Wikimedia/Wikilivros/Wikiversidade/Commons por API oficial,
+OpenAlex/Crossref metadados, OpenStax/SciELO conferência por item,
+MIT OCW referência/link, Google Books descoberta, Google Acadêmico só link
+de busca sem coleta). Candidato de curadoria nunca vira aula sem revisão.
+
+### Complementos mapeados (sem interromper a Etapa 1)
+
+- **21 — Central de Arquivos e Materiais Pessoais:** entra na biblioteca
+  pessoal (Etapa 5) + aprendizagem aplicada (Etapa 4) + offline (Etapa 6).
+  Reusa upload/limites de Meus Estudos; compactados explorados com segurança
+  sem executar arquivo; AXIA só com autorização; armazenamento do usuário
+  priorizado. Não implementado nesta parte para não atrasar a validação.
+- **22 — Central de Integrações/Conexões:** levantamento técnico antes de
+  implementar, separando gratuitas completas, config de API, aprovação
+  externa, custos, só import/export/link e inviáveis. Prioridade Drive,
+  Docs, Agenda e pesquisa educacional, com OAuth oficial e escopo mínimo.
+  Botão/redirecionamento nunca conta como integração. Etapas 4–6.
+- **23 — Publicação contínua:** incrementos funcionais testados reportados
+  um a um para publicar no GitHub/Render, sem segurar tudo até o fim da etapa.

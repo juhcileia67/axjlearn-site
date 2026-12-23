@@ -610,14 +610,15 @@ function courseCard(c, i) {
   const saved = state.saved.includes('curso:' + c.id);
   const feitas = meu ? Object.values(c.progress || {}).filter(v => v === 'done').length : 0;
   const pct = meu && c.lessons ? Math.round(feitas / c.lessons * 100) : 0;
+  const emDesenvolvimento = !meu && c.status && c.status !== 'publicado';
   return `<article class="cartao ${acento(c.area || c.title)}">
     <div class="cartao-arte" aria-hidden="true">${icone(iconeDaArea((c.area || '') + ' ' + c.title))}<span class="cartao-arte-num">${meu ? 'MEU CURSO' : String((i || 0) + 1).padStart(2, '0')}</span></div>
-    <div class="cartao-topo"><span class="area">${esc(c.area || 'Curso')}</span><span class="selo">GRÁTIS</span></div>
+    <div class="cartao-topo"><span class="area">${esc(c.area || 'Curso')}</span><span class="selo">${emDesenvolvimento ? 'EM DESENVOLVIMENTO' : 'GRÁTIS'}</span></div>
     <h3>${esc(c.title)}</h3><p>${esc(c.desc || '')}</p>
     ${meu ? `<div class="barra-progresso" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso do curso"><i style="width:${pct}%"></i></div>` : ''}
-    <div class="rodape"><span>${c.lessons || 0} aulas</span><span class="ponto"></span><span>${esc(c.level || '')}</span>
+    <div class="rodape"><span>${c.lessons ? c.lessons + ' aulas' : 'aulas em preparação'}</span><span class="ponto"></span><span>${esc(c.level || '')}</span>
     ${done ? `<span class="feito-tag">${icone('premio')} certificado</span>` : meu && feitas ? `<span class="feito-tag">${icone('check')} ${feitas} feita${feitas > 1 ? 's' : ''}</span>` : ''}</div>
-    <div class="acoes"><button class="btn" data-course="${c.id}">${meu && feitas ? 'Continuar' : done ? 'Revisar curso' : 'Começar grátis'}</button>
+    <div class="acoes"><button class="btn" data-course="${c.id}">${meu && feitas ? 'Continuar' : done ? 'Revisar curso' : emDesenvolvimento ? 'Ver o curso' : 'Começar grátis'}</button>
     <button class="btn secundario" data-save="curso:${c.id}" aria-pressed="${saved}">${saved ? 'Salvo' : 'Salvar'}</button></div>
   </article>`;
 }
@@ -1318,6 +1319,7 @@ function abrirMais() {
       ${item('vida', 'coracao', 'Vida real', 'Mãe, como faz? — guias do dia a dia')}
       ${item('espaco', 'usuario', 'Meu espaço', 'Progresso, mapa, anotações e projetos')}
       ${item('biblioteca', 'livro', 'Biblioteca', 'Cursos, guias e materiais salvos')}
+      ${item('fontes', 'livro', 'Fontes e curadoria', 'De onde vem cada conteúdo, licença e revisão')}
       ${item('certificados', 'premio', 'Certificados', 'Só com aprendizagem demonstrada')}
       ${item('comunidade', 'pessoas', 'Comunidades', 'Grupos e mural')}
       ${item('conectar', 'celular', 'Ligar meu celular', 'Site e aplicativo na mesma conta')}
