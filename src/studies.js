@@ -368,7 +368,7 @@ function createStudies(deps) {
     let m;
     while ((m = streamRe.exec(raw)) && chunks.join(' ').length < MAX_EXTRACTED_CHARS * 2) {
       let data = Buffer.from(m[1], 'latin1');
-      try { data = zlib.inflateSync(data); } catch { try { data = zlib.inflateRawSync(data); } catch {} }
+      try { data = zlib.inflateSync(data, { maxOutputLength: 4 * 1024 * 1024 }); } catch { try { data = zlib.inflateRawSync(data, { maxOutputLength: 4 * 1024 * 1024 }); } catch { /* stream sem compressão: segue cru, já limitado pelo tamanho do arquivo */ } }
       const txt = data.toString('latin1');
       const tj = /\((?:\\.|[^()\\])*\)\s*Tj/g; let t;
       while ((t = tj.exec(txt))) chunks.push(decodePdfString(t[0].slice(1, t[0].lastIndexOf(')'))));
@@ -383,8 +383,8 @@ function createStudies(deps) {
   function unzipEntries(buf) {
     /* Leitor ZIP mínimo (stored/deflate) p/ docx/pptx/xlsx, sem dependência. */
     const out = {};
-    let i = 0;
-    while (i + 30 <= buf.length) {
+    let i = 0, total = 0, count = 0;
+    while (i + 30 <= buf.length && count < 200 && total < 16 * 1024 * 1024) {
       if (buf.readUInt32LE(i) !== 0x04034b50) break;
       const method = buf.readUInt16LE(i + 8);
       const compSize = buf.readUInt32LE(i + 18);
@@ -394,7 +394,8 @@ function createStudies(deps) {
       const start = i + 30 + nameLen + extraLen;
       const comp = buf.slice(start, start + compSize);
       try {
-        out[name] = method === 8 ? zlib.inflateRawSync(comp) : comp;
+        out[name] = method === 8 ? zlib.inflateRawSync(comp, { maxOutputLength: 4 * 1024 * 1024 }) : comp;
+        total += out[name].length; count++;
       } catch { /* entrada ilegível: segue */ }
       if (!compSize && method !== 0) break;
       i = start + compSize;

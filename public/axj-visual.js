@@ -194,21 +194,20 @@
     const lapisMao = pose.lapis
       ? `<g transform="translate(46 -62) rotate(38)"><rect x="-4" y="-26" width="8" height="26" rx="3" fill="${PALETA.amarelo}" stroke="${INK}" stroke-width="3"/>` +
         `<path d="M-4 0 L0 10 L4 0Z" fill="${PALETA.pele}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></g>` : '';
-    return `<g transform="translate(${num(x, -200, 900, 0)} ${num(y, -200, 700, 0)}) scale(${escala})"${anim} data-axjv-axi data-expressao="${esc(EXPRESSOES[o.expressao] ? o.expressao : 'neutra')}" data-pose="${poseNome}">` +
+    return `<g transform="translate(${num(x, -200, 900, 0)} ${num(y, -200, 700, 0)}) scale(${escala})" data-axjv-axi data-expressao="${esc(EXPRESSOES[o.expressao] ? o.expressao : 'neutra')}" data-pose="${poseNome}">` +
       `<ellipse cx="0" cy="4" rx="46" ry="8" fill="${INK}" opacity=".12"/>` +
-      `<g transform="translate(0 ${salto}) rotate(${pose.inclinacao || 0})">` +
+      `<g${anim}><g transform="translate(0 ${salto}) rotate(${pose.inclinacao || 0})">` +
       pernas + sapatos +
       /* torso: camiseta lavanda */
       `<path d="M-38 -104 Q0 -114 38 -104 L42 -52 Q42 -42 30 -42 L-30 -42 Q-42 -42 -42 -52Z" fill="${PALETA.lavanda}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>` +
       /* símbolo violeta A/livro no peito */
       `<path d="M-13 -66 L0 -90 L13 -66 M-8 -74 H8" fill="none" stroke="${PALETA.violeta}" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>` +
       `<path d="M-16 -60 Q-8 -65 0 -60 Q8 -65 16 -60 V-50 Q8 -55 0 -50 Q-8 -55 -16 -50Z" fill="#fff" stroke="${PALETA.violeta}" stroke-width="3.5" stroke-linejoin="round"/>` +
-      braco(1) + braco(0) + livroMaos + lapisMao +
       /* cabeça redonda + 3 fios */
       `<circle cx="0" cy="-146" r="47" fill="${PALETA.pele}" stroke="${INK}" stroke-width="5.5"/>` +
       `<path d="M-16 -188 C-20 -202 -30 -206 -38 -204 M0 -193 C0 -208 -6 -214 -14 -216 M16 -188 C20 -202 30 -206 38 -204" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>` +
-      rostoAxi(o.expressao) +
-      `</g></g>`;
+      rostoAxi(o.expressao) + braco(1) + braco(0) + livroMaos + lapisMao +
+      `</g></g></g>`;
   }
 
   /* ================================================================
@@ -329,10 +328,21 @@
 
   /* ---------- elementos educacionais ---------- */
   const EDUCACIONAIS = {
-    cartao: el => `<rect x="-42" y="-42" width="84" height="84" rx="16" fill="${CORES[el.cor] || PALETA.violeta}" ${cont}/>` +
-      T(0, 17, textoSeguro(el.texto, 4) || '?', (el.texto || '').length > 2 ? 34 : 52, '#fff', 800),
-    silaba: el => `<rect x="-52" y="-34" width="104" height="68" rx="34" fill="${CORES[el.cor] || PALETA.verde}" ${cont}/>` +
-      T(0, 13, textoSeguro(el.texto, 6) || 'BA', 36, '#fff', 800),
+    cartao: el => {
+      const cor = CORES[el.cor] || PALETA.violeta;
+      const claro = [PALETA.menta, PALETA.pessego, PALETA.lavanda, PALETA.amarelo, PALETA.rosa, PALETA.azul].includes(cor);
+      return `<rect x="-42" y="-42" width="84" height="84" rx="16" fill="${cor}" ${cont}/>` +
+        T(0, 17, textoSeguro(el.texto, 4) || '?', (el.texto || '').length > 2 ? 34 : 52, claro ? INK : '#fff', 800);
+    },
+    silaba: el => {
+      const texto = textoSeguro(el.texto, 10) || 'BA';
+      const cor = CORES[el.cor] || PALETA.verde;
+      const claro = [PALETA.menta, PALETA.pessego, PALETA.lavanda, PALETA.amarelo, PALETA.rosa, PALETA.azul].includes(cor);
+      const largura = Math.max(104, texto.length * 24 + 36);
+      const fonte = texto.length <= 3 ? 36 : texto.length <= 5 ? 30 : texto.length <= 7 ? 25 : 21;
+      return `<rect x="${-largura / 2}" y="-34" width="${largura}" height="68" rx="34" fill="${cor}" ${cont}/>` +
+        T(0, 13, texto, fonte, claro ? INK : '#fff', 800);
+    },
     quadro: el => `<rect x="-56" y="-42" width="112" height="76" rx="10" fill="#1E4D43" ${cont}/>` +
       quebrarLinhas(textoSeguro(el.texto, 60), 14, 3).map((l, i) => T(0, -14 + i * 24, l, 17, '#fff', 700)).join('') +
       `<path d="M-40 34 L-48 50 M40 34 L48 50" stroke="${PALETA.marrom}" stroke-width="7" stroke-linecap="round"/>`,
@@ -511,9 +521,9 @@
       if (!POSICOES[el.posicao]) erros.push(onde + ': posição desconhecida');
       else out.posicao = el.posicao;
     }
-    if (el.x != null) out.x = num(el.x, 30, 610, 408);
-    if (el.y != null) out.y = num(el.y, 40, 380, 222);
-    if (el.escala != null) out.escala = num(el.escala, 0.35, 1.8, 1);
+    if (el.x != null) out.x = num(el.x, 64, 576, 408);
+    if (el.y != null) out.y = num(el.y, 64, 356, 222);
+    if (el.escala != null) out.escala = num(el.escala, 0.35, 1.6, 1);
     if (el.rotacao != null) out.rotacao = num(el.rotacao, -35, 35, 0);
     if (el.cor != null) {
       if (!CORES[el.cor]) erros.push(onde + ': cor fora da paleta');
@@ -564,9 +574,9 @@
         if (!['esquerda', 'centro', 'direita'].includes(a.posicao)) erros.push(onde + '.axi: posição desconhecida');
         else out.axi.posicao = a.posicao;
       }
-      if (a.x != null) out.axi.x = num(a.x, 70, 570, 172);
+      if (a.x != null) out.axi.x = num(a.x, 92, 548, 172);
       if (a.y != null) out.axi.y = num(a.y, 240, 372, 356);
-      if (a.escala != null) out.axi.escala = num(a.escala, 0.6, 1.35, 1);
+      if (a.escala != null) out.axi.escala = num(a.escala, 0.6, 1.2, 1);
       if (a.animacao != null) {
         if (!ANIMACOES.includes(a.animacao)) erros.push(onde + '.axi: animação desconhecida');
         else out.axi.animacao = a.animacao;
@@ -584,7 +594,7 @@
     }
     if (et.labels != null) {
       if (!Array.isArray(et.labels)) erros.push(onde + ': labels deve ser lista');
-      else out.labels = et.labels.slice(0, 5).map(l => textoSeguro(l, 34)).filter(Boolean);
+      else out.labels = et.labels.slice(0, 5).map(l => textoSeguro(l, 22)).filter(Boolean);
     }
     return out;
   }
@@ -628,7 +638,7 @@
       const inner = OBJETOS[el.tipo] ? OBJETOS[el.tipo](CORES[el.cor])
         : EDUCACIONAIS[el.tipo](el);
       const anim = el.tipo === 'bolhas' ? ' class="axjv-anim-bolhas"' : '';
-      return `<g transform="translate(${(bx + dx).toFixed(1)} ${(by + dy).toFixed(1)}) rotate(${el.rotacao || 0}) scale(${(escala * s).toFixed(3)})"${anim}>${inner}</g>`;
+      return `<g transform="translate(${(bx + dx).toFixed(1)} ${(by + dy).toFixed(1)}) rotate(${el.rotacao || 0}) scale(${(escala * s).toFixed(3)})"><g${anim}>${inner}</g></g>`;
     };
     if (qtd === 1) return desenhaUm(0, 0, 1);
     /* grade de repetições (ex.: 5 maçãs) */
@@ -663,8 +673,10 @@
     const axiX = et.axi.x != null ? et.axi.x
       : et.axi.posicao === 'centro' ? 320 : et.axi.posicao === 'direita' ? 478 : 172;
     const axiY = et.axi.y != null ? et.axi.y : 356;
-    const elementos = et.elementos
-      .filter(el => !(o.simples && el.opcional))
+    const visiveis = et.elementos.filter(el => !(o.simples && el.opcional));
+    const elementosAtras = visiveis.filter(el => el.posicao !== 'maos')
+      .map(el => desenharElemento(el, [axiX, axiY])).join('');
+    const elementosFrente = visiveis.filter(el => el.posicao === 'maos')
       .map(el => desenharElemento(el, [axiX, axiY])).join('');
     let chips = '', cx = 640;
     const labels = o.simples ? et.labels.slice(0, 2) : et.labels;
@@ -681,10 +693,10 @@
     const alt = o.alt || `Etapa ${idx + 1} de ${cena.etapas.length}: ${et.titulo}. ${et.texto}`;
     return `<svg viewBox="0 0 640 420" role="img" aria-label="${esc(corta(alt, 320))}" xmlns="http://www.w3.org/2000/svg" class="axjv-svg">` +
       `<title>${esc(cena.titulo)} — etapa ${idx + 1} de ${cena.etapas.length}: ${esc(et.titulo)}</title>` +
-      CENARIOS[et.cenario]() + elementos +
+      CENARIOS[et.cenario]() + elementosAtras +
       axi(axiX, axiY, { expressao: et.axi.expressao, pose: et.axi.pose,
         escala: et.axi.escala || 1, animacao: o.animacao === false ? 'nenhuma' : et.axi.animacao }) +
-      balao + chips +
+      elementosFrente + balao + chips +
       `<circle cx="596" cy="40" r="25" fill="${PALETA.violeta}" ${cont}/>` +
       T(596, 48, (idx + 1) + '/' + cena.etapas.length, 17, '#fff', 800) +
       '</svg>';
@@ -880,20 +892,20 @@
     [/barco|navio/, 'barco'], [/maca/, 'maca'], [/laranja/, 'laranja'], [/pizza/, 'pizza'],
     [/panela|arroz|feijao|cozinhar|receita|fogao/, 'panela'], [/prato|comer|refeicao/, 'prato'],
     [/copo|beber|suco/, 'copo'], [/escova|dente/, 'escova'], [/planta|fotossintese|folha|jardim/, 'planta'],
-    [/flor/, 'flor'], [/sol/, 'sol'], [/nuvem|chuva|clima/, 'nuvem'], [/casa|moradia/, 'casa'],
+    [/flor/, 'flor'], [/\bsol\b/, 'sol'], [/nuvem|chuva|clima/, 'nuvem'], [/casa|moradia/, 'casa'],
     [/celular|telefone|whatsapp|aplicativo/, 'celular'], [/computador|programacao|codigo|internet|site/, 'computador'],
     [/documento|identidade|cpf|rg|certidao|contrato/, 'documento'], [/dinheiro|pix|banco|orcamento|divida|salario|preco|cartao de credito/, 'dinheiro'],
     [/relogio|horario|prazo|agenda|rotina/, 'relogio'], [/escudo|seguranca|protecao|direito|violencia|senha|golpe/, 'escudo'],
     [/lampada|eletric|circuito|energia|ideia/, 'lampada'], [/ferramenta|consertar|reparo|montar/, 'ferramenta'],
     [/mochila|escola|material escolar/, 'mochila'], [/globo|mapa|geografia|mundo|pais/, 'globo'],
-    [/musica|violao|ritmo|cantar/, 'musica'], [/pincel|arte|desenho|pintura/, 'pincel'],
+    [/musica|violao|ritmo|cantar/, 'musica'], [/pincel|\barte\b|desenho|pintura/, 'pincel'],
     [/chave|porta|destrancar/, 'chave'], [/caixa|organizar|guardar|arrumar/, 'caixa'],
-    [/agua|banho|higiene|lavar as maos/, 'gota'], [/livro|ler|leitura|texto|historia|redacao/, 'livro'],
+    [/agua|banho|higiene|lavar as maos/, 'gota'], [/livro|\bler\b|leitura|texto|historia|redacao/, 'livro'],
     [/caderno|anotacao|escrever/, 'caderno'], [/lapis/, 'lapis'], [/estrela|conquista|meta/, 'estrela'],
     [/coracao|emocao|sentimento|familia|cuidado/, 'coracao'], [/lupa|observar|pesquisar|investigar/, 'lupa'],
     [/tesoura|cortar|recortar/, 'tesoura'], [/regua|medir|medida/, 'regua'],
     [/calculadora|conta|calculo/, 'calculadora'], [/onibus|transporte|viagem/, 'onibus'],
-    [/pao/, 'pao'], [/ovo/, 'ovo'], [/peixe/, 'peixe'], [/passaro|ave/, 'passaro'],
+    [/\bpao\b/, 'pao'], [/\bovo\b/, 'ovo'], [/peixe/, 'peixe'], [/passaro|\bave\b/, 'passaro'],
     [/frasco|laboratorio|experimento|quimica/, 'frasco'], [/roupa|lavar/, 'camiseta'],
   ];
   const REGRAS_CENARIO = [
@@ -931,8 +943,9 @@
     if (/(lavar|lavando).*(camiseta|roupa|blusa|camisa)|(camiseta|roupa).*(lavar|mao)/.test(t)) return 'lavar-camiseta';
     if (/letra b\b|alfabetiz.*\bb\b|\bb\b.*(bola|banana|bicicleta)/.test(t)) return 'letra-b';
     if (/verbo|correr.*pular|pular.*ler/.test(t)) return 'verbos';
-    if (/(5\s*[-−]\s*2|subtra|tirar).*(maca|fruta)?/.test(t) && /(maca|subtra|5\s*[-−]\s*2)/.test(t)) return 'subtracao-macas';
-    if (/fracao|metade/.test(t) && /laranja|metade|fracao/.test(t)) return 'fracao-laranja';
+    if (/5\s*[-−]\s*2/.test(t) || (/subtra/.test(t) && /maca|fruta/.test(t))) return 'subtracao-macas';
+    if (/metade/.test(t) && /laranja|pizza|inteiro/.test(t)) return 'fracao-laranja';
+    if (/fracao/.test(t) && /1\s*\/\s*2|metade|laranja/.test(t)) return 'fracao-laranja';
     return null;
   }
   const normPasso = p => typeof p === 'string' ? p
@@ -1041,7 +1054,7 @@
       `<div class="axjv-legenda" aria-live="polite">` +
       `<p class="axjv-etapa-num">Etapa ${idx + 1} de ${etapas.length}${estado.variante ? ' · outro exemplo' : ''}</p>` +
       `<h4 class="axjv-etapa-titulo">${esc(et.titulo)}</h4>` +
-      `<p class="axjv-etapa-texto">${esc(textoEtapa)}</p></div>` +
+      `<p class="axjv-etapa-texto">${esc(textoEtapa)}</p><p class="axjv-aviso-voz" role="status" hidden></p></div>` +
       `<div class="axjv-progresso" role="progressbar" aria-valuemin="1" aria-valuemax="${etapas.length}" aria-valuenow="${idx + 1}" aria-label="Progresso do exemplo ilustrado">` +
       `<i style="width:${etapas.length ? Math.round((idx + 1) / etapas.length * 100) : 0}%"></i></div>` +
       `<div class="axjv-controles" role="group" aria-label="Controles do exemplo ilustrado">` +
@@ -1060,7 +1073,11 @@
     const id = ctx && ctx.chave
       ? 'axjv-' + String(ctx.chave).replace(/[^\w-]/g, '') + '-' + (modo || 'exemplo')
       : 'axjv-' + (++seq);
-    if (!registro.has(id)) registro.set(id, novoEstado(ctx, modo));
+    const existente = registro.get(id);
+    if (!existente || (ctx && existente.ctx &&
+        (existente.ctx.titulo !== ctx.titulo || existente.ctx.texto !== ctx.texto))) {
+      registro.set(id, novoEstado(ctx, modo));
+    }
     if (registro.size > 300) registro.delete(registro.keys().next().value);
     return id;
   }
@@ -1085,11 +1102,11 @@
   function opcoes(ctx, quais) {
     ctx = ctx || {};
     const lista = OPCOES.filter(([tipo]) => !quais || quais.includes(tipo));
+    const idSaida = lista.length ? registrar(ctx, lista[0][0]) : 'axjv-vazio';
     const botoes = lista.map(([tipo, rotulo]) => {
       const id = registrar(ctx, tipo);
-      return `<button type="button" class="btn secundario axj-ilustradas-btn axjv-abrir" data-axjv-abrir="${id}" data-axjv-modo="${tipo}" aria-expanded="false" aria-controls="${id}-saida">${rotulo}</button>`;
+      return `<button type="button" class="btn secundario axj-ilustradas-btn axjv-abrir" data-axjv-abrir="${id}" data-axjv-modo="${tipo}" aria-expanded="false" aria-controls="${idSaida}-saida">${rotulo}</button>`;
     }).join('');
-    const idSaida = lista.length ? registrar(ctx, lista[0][0]) : 'axjv-vazio';
     return `<div class="axj-ilustradas axjv-barra" data-axjv data-axj-ilustradas>` +
       `<p class="axj-ilustradas-rotulo">Quer ver desenhado? <span>Mesmo já entendendo, pode pedir — o Axi mostra etapa por etapa:</span></p>` +
       `<div class="axj-ilustradas-botoes" role="group" aria-label="Explicação ilustrada de ${esc(corta(ctx.titulo || 'este assunto', 60))}">${botoes}</div>` +
@@ -1157,8 +1174,12 @@
       const cena = cenaAtual(estado);
       const total = (validarCena(cena).cena || { etapas: [] }).etapas.length;
       const renderizar = focarAcao => {
+        try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
         saida.innerHTML = playerHtml(id, estado);
-        const alvoFoco = focarAcao && saida.querySelector(`[data-axjv-acao="${focarAcao}"]:not([disabled])`);
+        const alvoFoco = (focarAcao && saida.querySelector(`[data-axjv-acao="${focarAcao}"]:not([disabled])`)) ||
+          saida.querySelector('[data-axjv-acao="proxima"]:not([disabled])') ||
+          saida.querySelector('[data-axjv-acao="anterior"]:not([disabled])') ||
+          saida.querySelector('[data-axjv-acao="repetir"]');
         if (alvoFoco) alvoFoco.focus();
       };
       if (acao === 'anterior') { estado.etapa = Math.max(0, estado.etapa - 1); renderizar('anterior'); }
@@ -1175,10 +1196,12 @@
         renderizar('animacao');
       } else if (acao === 'ouvir') {
         const et = (validarCena(cena).cena || { etapas: [] }).etapas[estado.etapa] || {};
-        const legenda = saida.querySelector('.axjv-etapa-texto');
+        const aviso = saida.querySelector('.axjv-aviso-voz');
+        if (aviso) aviso.hidden = false;
         falar((et.titulo ? et.titulo + '. ' : '') +
-          (estado.simples && et.simples ? et.simples : et.texto || ''), legenda);
+          (estado.simples && et.simples ? et.simples : et.texto || ''), aviso);
       } else if (acao === 'ocultar') {
+        try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
         saida.hidden = true; saida.innerHTML = ''; delete saida.dataset.axjvAberto;
         estado.aberto = false;
         const btnAbrir = caixa.querySelector(`[data-axjv-abrir="${id}"]`);
@@ -1197,10 +1220,12 @@
           (legenda ? '<div class="axjv-legenda">' + legenda.innerHTML + '</div>' : '') +
           '<button type="button" class="btn grande" data-axjv-fechar>Fechar</button></div>';
         document.body.appendChild(fundo);
-        const fechar = () => { fundo.remove(); acaoBtn.focus(); };
+        const overflowAntes = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const fechar = () => { fundo.remove(); document.body.style.overflow = overflowAntes; acaoBtn.focus(); };
         fundo.querySelector('[data-axjv-fechar]').onclick = fechar;
         fundo.onclick = ev => { if (ev.target === fundo) fechar(); };
-        fundo.onkeydown = ev => { if (ev.key === 'Escape') fechar(); };
+        fundo.onkeydown = ev => { if (ev.key === 'Escape') fechar(); if (ev.key === 'Tab') { ev.preventDefault(); fundo.querySelector('[data-axjv-fechar]').focus(); } };
         fundo.querySelector('[data-axjv-fechar]').focus();
       }
     });

@@ -176,8 +176,10 @@ function aplicarTema(tema, salvar) {
 }
 
 /* ---------- modal, toast, folha ---------- */
+let modalFocoAnterior = null;
 function modal(html, variante) {
   if (!String(html || '').trim()) { closeModal(); return; }
+  if ($('#modalFundo').hidden) modalFocoAnterior = document.activeElement;
   const fundo = $('#modalFundo'), caixa = $('#modalCaixa');
   fundo.className = 'modal-fundo' + (variante === 'login' ? ' login-fundo' : variante === 'folha' ? ' folha-fundo' : '');
   caixa.className = 'modal' + (variante === 'login' ? ' login-flutuante' : variante === 'folha' ? ' folha' : '');
@@ -185,12 +187,30 @@ function modal(html, variante) {
   caixa.innerHTML = html;
   fundo.hidden = false;
   document.body.classList.add('modal-aberto');
+  const primeiro = caixa.querySelector('input, button, a[href], [tabindex]');
+  if (primeiro) setTimeout(() => { try { primeiro.focus(); } catch {} }, 30);
 }
+document.addEventListener('keydown', e => {
+  const fundo = document.getElementById('modalFundo');
+  if (!fundo || fundo.hidden) return;
+  if (e.key === 'Escape') { closeModal(); return; }
+  if (e.key !== 'Tab') return;
+  const itens = [...fundo.querySelectorAll('button, input, a[href], textarea, select, [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.disabled && el.offsetParent !== null);
+  if (!itens.length) return;
+  const primeiro = itens[0], ultimo = itens[itens.length - 1];
+  if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus(); }
+  else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
+});
 function closeModal() {
   const fundo = $('#modalFundo'), caixa = $('#modalCaixa');
   fundo.hidden = true; fundo.className = 'modal-fundo'; caixa.className = 'modal';
   caixa.removeAttribute('aria-label'); caixa.innerHTML = '';
   document.body.classList.remove('modal-aberto');
+  if (modalFocoAnterior && document.contains(modalFocoAnterior)) {
+    try { modalFocoAnterior.focus(); } catch {}
+  }
+  modalFocoAnterior = null;
 }
 window.closeModal = closeModal;
 let toastTimer = null;
@@ -432,7 +452,7 @@ const ilustradasMsgHtml = m => {
     passos: window.AXJ_ILUSTRADAS.extrairPassos(m.content),
   });
 };
-const msgHtml = m => `<div class="msg ${m.role === 'user' ? 'eu' : 'axia'}">${(m.attachments || []).filter(a => a.dataUrl).map(a => `<img class="msg-anexo" src="${a.dataUrl}" alt="Anexo ${esc(a.name || '')}">`).join('')}${formatarTexto(m.content)}${m.limitation ? `<span class="limitacao">${esc(m.limitation)}</span>` : ''}${ilustradasMsgHtml(m)}</div>`;
+const msgHtml = m => `<div class="msg ${m.role === 'user' ? 'eu' : 'axia'}">${(m.attachments || []).filter(a => /^data:image\/(png|jpe?g|gif|webp);base64,/.test(String(a.dataUrl || ''))).map(a => `<img class="msg-anexo" src="${esc(a.dataUrl)}" alt="Anexo ${esc(a.name || '')}">`).join('')}${formatarTexto(m.content)}${m.limitation ? `<span class="limitacao">${esc(m.limitation)}</span>` : ''}${ilustradasMsgHtml(m)}</div>`;
 
 /* ---------- conversas (sincronizadas, com cópia local) ---------- */
 let conversas = [];
@@ -1315,8 +1335,18 @@ function render() {
   document.body.classList.toggle('sem-menu', !user);
   document.body.classList.toggle('logado', !!user);
   document.body.classList.toggle('deslogado', !user);
-  $$('#menuInferior button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view || (b.dataset.nav === 'mais' && ['espaco', 'biblioteca', 'certificados', 'comunidade', 'estudio', 'laboratorio', 'objetivos', 'nivel', 'professor', 'conectar', 'configuracoes', 'vida', 'arquivos', 'conexoes', 'fontes'].includes(view))));
-  $$('#topoLinks button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view));
+  $$('#menuInferior button').forEach(b => {
+    const ativo = b.dataset.nav === view || (b.dataset.nav === 'mais' && ['espaco', 'biblioteca', 'certificados', 'comunidade', 'estudio', 'laboratorio', 'objetivos', 'nivel', 'professor', 'conectar', 'configuracoes', 'vida', 'arquivos', 'conexoes', 'fontes'].includes(view));
+    b.classList.toggle('ativo', ativo);
+    if (ativo) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  $$('#topoLinks button').forEach(b => {
+    const ativo = b.dataset.nav === view;
+    b.classList.toggle('ativo', ativo);
+    if (ativo) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  const h1 = $('#app h1');
+  document.title = (h1 && h1.textContent.trim() ? h1.textContent.trim().slice(0, 60) + ' · ' : '') + 'AXJLearn';
   if (view === 'curso' || view === 'aula') { const c = qualquerCurso(String(param || '').split('|')[0]); if (c) contextoAtual = contextoCurso(c, view === 'aula' ? 'aula atual' : ''); }
   else if (view === 'guia') { const g = C.guides.find(x => x.id === param); if (g) contextoAtual = { modo: 'guia', tela: 'guia', guia: g.title }; }
   else if (view === 'estudos') contextoAtual = { modo: 'estudo', tela: 'estudos' };
@@ -1326,6 +1356,7 @@ function render() {
   mostrarSync();
   window.scrollTo({ top: 0 });
 }
+window.__AXJ_VIEW__ = () => view;
 function go(v, p) {
   if (!user) { view = 'apresentacao'; param = null; render(); return; }
   view = v; param = p == null ? null : p;
@@ -1951,8 +1982,25 @@ async function showReturnToApp(pairing) {
   render();
 }
 async function sairDaConta() {
-  try { localStorage.removeItem('axjlearn-conta-hint'); } catch {}
   await api('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
+  /* Aparelho compartilhado: nada pessoal fica pra próxima conta.
+     Preserva só o tema (preferência visual, sem dado da pessoa). */
+  try {
+    const tema = localStorage.getItem('axjlearn-theme');
+    Object.keys(localStorage)
+      .filter(k => k.startsWith('axjlearn-') || k.startsWith('axj-'))
+      .forEach(k => localStorage.removeItem(k));
+    if (tema) localStorage.setItem('axjlearn-theme', tema);
+  } catch {}
+  try {
+    if (window.indexedDB) ['axjlearn-arquivos', 'axjlearn-offline-v1'].forEach(n => indexedDB.deleteDatabase(n));
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'axjlearn-limpar-cache' });
+    }
+    if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).catch(() => {});
+  } catch {}
+  conversas = []; conversaAtivaId = null; bolhaMsgs = [];
+  state = emptyState();
   user = null; view = 'apresentacao'; param = null;
   contextoAtual = { modo: 'cotidiano', tela: 'apresentacao' };
   updateContaBtn(); closeModal(); render();
@@ -1983,20 +2031,21 @@ function openAccount(modoInicial) {
   <div id="googleArea" class="google-area" aria-busy="true">${googleSkeleton()}</div>
   <div class="divisor"><span>ou com e-mail e senha</span></div>
   <form id="formConta">
-    <label for="nome">Nome (só pra criar conta)</label><input id="nome" type="text" autocomplete="name" placeholder="Seu nome">
+    <span id="campoNome" ${registrar ? '' : 'hidden'}><label for="nome">Nome</label><input id="nome" type="text" autocomplete="name" placeholder="Seu nome"></span>
     <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required placeholder="seu@email.com">
     <label for="senha">Senha</label><input id="senha" type="password" autocomplete="${registrar ? 'new-password' : 'current-password'}" required minlength="8" placeholder="Sua senha">
     <div id="contaErro"></div>
     <div class="acoes login-acoes">
       <button class="btn grande" type="submit" data-modo="${registrar ? 'register' : 'login'}">${registrar ? 'Criar conta grátis' : 'Entrar'}</button>
-      <button class="btn secundario" type="submit" data-modo="${registrar ? 'login' : 'register'}">${registrar ? 'Já tenho conta — entrar' : 'Criar conta grátis'}</button>
+      <button class="btn secundario" type="button" id="alternarModo">${registrar ? 'Já tenho conta — entrar' : 'Criar conta grátis'}</button>
     </div>
   </form>
   <p class="sub login-privacidade">Ao entrar, você concorda com a <a href="/privacidade">Política de Privacidade</a>.</p>`, 'login');
   initGoogleButton();
   let modo = registrar ? 'register' : 'login';
   setTimeout(() => { const campo = modo === 'register' ? $('#nome') : $('#email'); if (campo) campo.focus(); }, 60);
-  $$('#formConta [data-modo]').forEach(b => b.onclick = () => modo = b.dataset.modo);
+  const alternar = $('#alternarModo');
+  if (alternar) alternar.onclick = () => openAccount(modo === 'register' ? 'login' : 'register');
   $('#formConta').onsubmit = async e => {
     e.preventDefault();
     try {

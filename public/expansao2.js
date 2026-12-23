@@ -141,7 +141,10 @@
   window.__AXJ_EXPANSAO2__ = true;
 
   /* ---------- globais do app.js (com reserva, sem quebrar sozinho) ---------- */
-  function globalX(nome) { try { return eval(nome); } catch (e) { return undefined; } }
+  function globalX(nome) {
+    if (nome === 'view') return window.__AXJ_VIEW__ ? window.__AXJ_VIEW__() : undefined;
+    return window[nome];
+  }
   const fnGlobal = nome => { const f = globalX(nome); return typeof f === 'function' ? f : null; };
   const esc = fnGlobal('esc') || (s => String(s == null ? '' : s)
     .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));

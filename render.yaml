@@ -18,7 +18,10 @@ services:
       - key: GOOGLE_CLIENT_ID
         sync: false
       # AXIA real: preencher no painel do Render (Environment), nunca no código.
-      # Sem AXIA_API_KEY + AXIA_MODEL, a AXIA fica em fallback-local honesto.
+      # Preset Gemini gratuito: modelo/base entram sozinhos; só falta a chave.
+      # Sem AXIA_API_KEY, a AXIA fica em fallback-local honesto.
+      - key: AXIA_PROVIDER
+        value: gemini
       - key: AXIA_API_KEY
         sync: false
       - key: AXIA_MODEL
@@ -28,6 +31,6 @@ services:
         sync: false
       - key: AXIA_TIMEOUT_MS
         value: "30000"
-      # Futuro: PostgreSQL para persistência definitiva (ver README).
+      # Opcional: PostgreSQL p/ persistência definitiva; migração automática (ver README).
       - key: DATABASE_URL
         sync: false

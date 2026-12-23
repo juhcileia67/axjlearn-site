@@ -183,7 +183,7 @@ check('CSS toque mínimo 48px nos chips', /\.p2-chips button\{[^}]*min-height:48
 check('CSS celular primeiro + breakpoint', css.includes('@media(max-width:560px)'));
 check('CSS sem cor fixa de fundo neutro', !/background:\s*#(fff|ffffff|000|111)\b/i.test(css));
 const index = fs.readFileSync(path.join(pub, 'index.html'), 'utf8');
-check('index carrega parte2.css/js versionados', index.includes('/parte2.css?v=parte2-1') && index.includes('/parte2.js?v=parte2-1'));
+check('index carrega parte2.css/js versionados', index.includes('/parte2.css?v=__AXJ_ASSET_VERSION__') && index.includes('/parte2.js?v=__AXJ_ASSET_VERSION__'));
 check('parte2 carrega depois da expansao', index.indexOf('/expansao.js') < index.indexOf('/parte2.js'));
 
 console.log(falhas ? ('\n' + falhas + ' falha(s)') : '\nTudo certo no DOM da Parte 2.');

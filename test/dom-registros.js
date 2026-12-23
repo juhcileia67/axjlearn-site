@@ -45,8 +45,11 @@ check('offline: IndexedDB, fila com clientId, sincronização ao voltar online',
 });
 
 check('service worker: casca em cache, API pessoal nunca em cache', () => {
-  assert.ok(sw.includes('axjlearn-shell-20261223-23'));
-  assert.ok(sw.includes("url.pathname.startsWith('/api/') && !isContentRead"));
+  assert.ok(sw.includes("const VERSION = '20261223-24'"));
+  assert.ok(sw.includes("url.pathname.startsWith('/api/')"));
+  assert.ok(sw.includes("url.pathname.startsWith('/verificar/')"));
+  assert.ok(sw.includes("url.pathname.startsWith('/portfolio/')"));
+  assert.ok(!sw.includes('isContentRead')); // API nenhuma entra em cache
   assert.ok(sw.includes("req.mode === 'navigate'"));
 });
 

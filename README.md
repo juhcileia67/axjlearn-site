@@ -71,7 +71,7 @@ e os guias concluídos sincronizam entre os dois depois do pareamento por códig
 | `AXIA_RATE_LIMIT_PER_10MIN` | Limite de chamadas da AXIA por conta/IP em 10 min (opcional) | Padrão `60` |
 | `STUDIES_MAX_FILE_MB` | Limite por arquivo de material em Meus Estudos (opcional) | Padrão `10` |
 | `STUDIES_USER_QUOTA_MB` | Cota de arquivos por conta em Meus Estudos (opcional) | Padrão `60` |
-| `DATABASE_URL` | PostgreSQL futuro (persistência definitiva) | Ainda não ativa a troca do banco sozinha — ver seção Persistência |
+| `DATABASE_URL` | PostgreSQL opcional (persistência definitiva) | Ao cadastrar, a migração do JSON é automática na subida — ver seção Persistência |
 
 Sem chave, o site abre e funciona inteiro e a AXIA responde em
 `fallback-local` honesto, dizendo exatamente qual variável falta
@@ -622,13 +622,23 @@ continuam). No plano free do Render o arquivo ainda pode
 sumir num reinício/deploy — serve para testar e mostrar, sem prometer o que
 não existe.
 
-Caminho definitivo, sem quebrar o free: criar um **PostgreSQL** (Render ou
-externo), cadastrar `DATABASE_URL` no Environment e migrar as tabelas
-`users/sessions/pairing_codes/devices` + `state/conversations/memory` por
-conta (JSONB), importando o arquivo atual uma vez. Atenção honesta:
-`DATABASE_URL` cadastrada sozinha **ainda não troca o banco** — o
-`/api/health` avisa isso em `persistence.note` até a migração ser ativada no
-código. Nada de pagamento em nenhuma etapa.
+Persistência definitiva **implementada e opcional** (`src/persistence.js`,
+driver `pg` como dependência opcional): criar um **PostgreSQL** (Render ou
+externo) e cadastrar `DATABASE_URL` no Environment. Na primeira subida, o
+JSON atual é migrado automaticamente para a tabela `axjlearn_state`
+(JSONB versionado, revisão e checksum) com backup inicial em
+`axjlearn_backups` (últimos 20, mais um automático por dia). Depois disso o
+PostgreSQL é a fonte da verdade, o JSON local continua sendo escrito como
+espelho/backup de emergência a cada salvamento, e o `/api/health` mostra o
+modo real em `persistence` (tipo, revisão, último salvamento/backup, erro
+sem vazar a URL). Se o Postgres não responder ou a linha estiver inválida,
+nada é sobrescrito: o site segue no JSON local e o health avisa. Sem
+`DATABASE_URL`, o plano free funciona exatamente como antes. Exportação da
+própria conta (backup pessoal, sem hashes/segredos): `GET /api/account/export`
+logada. Arquivos enviados (uploads) continuam no disco — para eles, o passo
+seguinte é armazenamento de objetos ou disco persistente. Nada de pagamento
+em nenhuma etapa do AXJLearn; um Postgres pago é decisão de infraestrutura
+da dona, nunca cobrança do aluno.
 
 ## Etapa 1 — base educacional (banco de conteúdo, cursos reais, curadoria)
 
@@ -897,3 +907,24 @@ AXJ Visual: Axi em SVG modular reutilizável (não imagem estática), biblioteca
 de expressões/poses/objetos/educacionais/cenários, compositor JSON validado
 sem código arbitrário e player “Ver exemplo ilustrado” contextual em cursos,
 chat/bolha, Mãe como faz, estudos, exercícios e laboratório.
+
+## Auditoria final (asset `20261223-24`, schema v10)
+
+- **Conteúdo**: varredura das 1.088 aulas (etapas 1–7) sem meta de processo;
+  opções de quiz/avaliação final agora embaralhadas de forma determinística
+  (a certa não fica sempre na 2ª posição) e carga horária limitada a 1,5× o
+  tempo das aulas. Referências por aula ainda são em parte herdadas do curso
+  (homepages de apoio) — melhoria editorial contínua, sem fingir fonte
+  específica onde não há.
+- **Persistência**: PostgreSQL opcional implementado (`src/persistence.js`),
+  migração automática do JSON, backups no banco, exportação da conta.
+- **Segurança/privacidade**: logout apaga dados locais do aparelho; service
+  worker só cacheia casca estática versionada (nunca API/certificado/
+  portfólio); rate limit pelo IP real atrás do proxy + limite por e-mail;
+  vínculo Google invalida senha de cadastro não verificado; aparelho
+  pareado expira em 180 dias e pode ser revogado (`DELETE /api/devices/:id`);
+  origem/JSON conferidos em mutações; teto diário de uso da AXIA
+  (`AXIA_DAILY_LIMIT`); política de privacidade atualizada.
+- **AXJ Visual/Gemini**: animação sem sumir do palco, objeto nas mãos na
+  frente, `aria-controls` válido, seleção sem falso positivo de substring,
+  contraste das sílabas; preset Gemini com health honesto e testes próprios.

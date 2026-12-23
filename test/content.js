@@ -36,6 +36,21 @@ for (const [id, formato] of Object.entries(ANTIGOS)) {
     c.references.length >= 2 && c.finalAssessment.questions.length >= 6);
 }
 check('banco de conteúdo com 77 cursos publicados', COURSES.length === 77 && COURSES.every(c => c.status === 'publicado'));
+/* auditoria final: certa embaralhada (não furável por posição) + carga honesta */
+{
+  const pos = {}, fpos = {}; let quiz = 0, final = 0;
+  for (const c of COURSES) {
+    check(`curso ${c.id}: carga horária honesta (≤1,5× minutos das aulas)`,
+      c.workloadHours <= Math.ceil(c.minutesTotal / 60 * 1.5));
+    for (const m of c.modules) for (const l of m.lessons) for (const e of l.exercises)
+      if (e.type === 'multipla-escolha') { quiz++; pos[e.answerIndex] = (pos[e.answerIndex] || 0) + 1; }
+    for (const q of c.finalAssessment.questions) { final++; fpos[q.answerIndex] = (fpos[q.answerIndex] || 0) + 1; }
+  }
+  check('quiz: certa distribuída entre posições (nenhuma >40%)',
+    Object.values(pos).every(n => n / quiz <= 0.4));
+  check('avaliação final: certa distribuída entre posições (nenhuma >40%)',
+    Object.values(fpos).every(n => n / final <= 0.4));
+}
 /* lote 3: 12 cursos reais de áreas que faltavam */
 const LOTE3 = { 'psicologia-dia':'curso-completo', 'historia-brasil':'curso-completo',
   'filosofia-e-sociedade':'curso-completo', 'marketing-digital':'curso-completo',

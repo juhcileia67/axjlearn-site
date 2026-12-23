@@ -89,7 +89,7 @@ const mockAxia = http.createServer((req, res) => {
 let child = null;
 async function startServer(port, envExtra) {
   const env = { ...process.env, PORT: String(port), DATA_DIR: dataDir, SESSION_SECRET: 'teste-parte2' };
-  delete env.AXIA_API_KEY; delete env.AXIA_MODEL; delete env.AXIA_BASE_URL; delete env.GOOGLE_CLIENT_ID;
+  delete env.AXIA_API_KEY; delete env.AXIA_MODEL; delete env.AXIA_BASE_URL; delete env.AXIA_PROVIDER; delete env.GOOGLE_CLIENT_ID;
   child = spawn(process.execPath, [SERVER], { env: { ...env, ...envExtra }, stdio: 'pipe' });
   child.stderr.on('data', d => process.stderr.write('[server] ' + d));
   const base = 'http://127.0.0.1:' + port;

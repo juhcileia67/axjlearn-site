@@ -29,9 +29,10 @@ const AXIA_MODEL = String(process.env.AXIA_MODEL || (AXIA_GEMINI ? AXIA_GEMINI_M
 const AXIA_BASE_URL = AXIA_BASE_URL_RAW || (AXIA_GEMINI ? AXIA_GEMINI_BASE_URL : 'https://api.openai.com/v1');
 const AXIA_TIMEOUT_MS = Math.min(120000, Math.max(1000, Number(process.env.AXIA_TIMEOUT_MS) || 30000));
 const AXIA_RATE_LIMIT = Math.min(1000, Math.max(1, Number(process.env.AXIA_RATE_LIMIT_PER_10MIN) || 60));
-const DATABASE_URL_CONFIGURED = Boolean(String(process.env.DATABASE_URL || '').trim());
+const DATABASE_URL = String(process.env.DATABASE_URL || '').trim();
+const DATABASE_URL_CONFIGURED = Boolean(DATABASE_URL);
 const SCHEMA_VERSION = 10;
-const ASSET_VERSION = '20261223-23';
+const ASSET_VERSION = '20261223-24';
 const { createStudies } = require('./src/studies');
 const { createExpansion } = require('./src/expansion');
 const { createParte2 } = require('./src/parte2');
@@ -41,6 +42,7 @@ const { createIntegrations } = require('./src/integrations');
 const { createRecords } = require('./src/records');
 const { createSocial } = require('./src/social');
 const { createContentApi } = require('./src/content');
+const { createPersistence, sanitizeForExport, checksumOf } = require('./src/persistence');
 const { generatedMetaErrors, hasExample } = require('./src/content/anti-meta');
 /* Meus Estudos (Modo Imersão): módulo próprio; dependências por função para
    não duplicar AXIA/conta. clean/saveDb são resolvidos na chamada. */
@@ -107,11 +109,13 @@ const emptyState = () => ({ profile: {}, preferences: {}, progress: {}, saved: [
    Schema v10: + social global/per conta (comunidade/estúdio/professores/lab/objetivos/prévio/conversa).
    A migração só
    ACRESCENTA o que falta e preserva contas/campos desconhecidos: nada some.
-   Caminho definitivo (documentado no README): PostgreSQL via DATABASE_URL;
-   enquanto ela não existir, o JSON atômico abaixo é a fonte da verdade e o
-   plano free continua funcionando. DATABASE_URL sozinha ainda NÃO troca o
-   banco (health avisa), para nunca fingir persistência que não existe. */
+   Persistência definitiva opcional: com DATABASE_URL, o PostgreSQL vira a
+   fonte da verdade (src/persistence.js, migração automática do JSON +
+   backups no banco) e o JSON abaixo segue como espelho de emergência.
+   Sem DATABASE_URL, o JSON atômico é a fonte da verdade e o plano free
+   continua funcionando igual. Health sempre diz qual modo está valendo. */
 let db = { schemaVersion: SCHEMA_VERSION, users: [], sessions: [], pairingCodes: [], devices: [], social: socialApi.emptyGlobalSocial() };
+const persistence = createPersistence({ databaseUrl: DATABASE_URL, schemaVersion: SCHEMA_VERSION });
 function migrateDb(raw) {
   const out = raw && typeof raw === 'object' ? raw : {};
   for (const k of ['users', 'sessions', 'pairingCodes', 'devices', 'revokedSessions']) if (!Array.isArray(out[k])) out[k] = [];
@@ -157,6 +161,7 @@ function saveDbNow() {
   const fd = fs.openSync(tmp, 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   try { if (fs.existsSync(DB_FILE)) fs.copyFileSync(DB_FILE, DB_FILE + '.bak'); } catch {}
   fs.renameSync(tmp, DB_FILE); // troca atômica: nunca fica arquivo pela metade
+  persistence.scheduleSave(() => db); // Postgres (se ligado) recebe o mesmo estado
 }
 function saveDb() {
   clearTimeout(saveTimer);
@@ -167,7 +172,9 @@ function saveDb() {
 }
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
   try { clearTimeout(saveTimer); saveDbNow(); } catch {}
-  process.exit(0);
+  // Espera a escrita no Postgres terminar (com teto) antes de sair.
+  Promise.race([persistence.flush(), new Promise(r => setTimeout(r, 8000))])
+    .finally(() => process.exit(0));
 });
 loadDb();
 
@@ -184,15 +191,25 @@ function checkPassword(pw, stored) {
   const calc = crypto.scryptSync(pw, salt, 64);
   return crypto.timingSafeEqual(calc, Buffer.from(hash, 'hex'));
 }
+const DUMMY_PASSWORD_HASH = hashPassword(crypto.randomBytes(16).toString('hex'));
 const clean = (v, max = 200) => String(v == null ? '' : v).trim().slice(0, max);
 const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 160;
 
 const buckets = new Map();
 function rateLimited(key, limit, windowMs) {
   const now = Date.now();
+  if (buckets.size > 5000) { // poda: bucket velho não fica na memória pra sempre
+    for (const [k, v] of buckets) if (!v.length || now - v[v.length - 1] > 3600e3) buckets.delete(k);
+  }
   const arr = (buckets.get(key) || []).filter(t => now - t < windowMs);
   arr.push(now); buckets.set(key, arr);
   return arr.length > limit;
+}
+/* Atrás do proxy do Render, o IP real vem em X-Forwarded-For (primeiro da
+   lista). Sem isso, todo mundo dividia um balde só de rate limit. */
+function clientIp(req) {
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return xff || req.socket.remoteAddress || 'ip';
 }
 
 function acceptedEncoding(req) {
@@ -321,7 +338,7 @@ function deviceUser(req) {
   const auth = String(req.headers.authorization || '');
   if (!auth.startsWith('Bearer ')) return null;
   const d = db.devices.find(x => x.tokenHash === sha256(auth.slice(7)));
-  if (!d) return null;
+  if (!d || (d.expiresAt && d.expiresAt <= Date.now())) return null;
   d.lastSeenAt = Date.now(); saveDb();
   return db.users.find(u => u.id === d.userId) || null;
 }
@@ -471,7 +488,7 @@ function startSession(user) {
     userId: user.id, expiresAt: data.exp });
   return t;
 }
-function persistNow() { clearTimeout(saveTimer); try { saveDbNow(); } catch (e) { console.error('[AXJLearn] erro ao salvar banco:', e.message); } }
+function persistNow() { clearTimeout(saveTimer); try { saveDbNow(); } catch (e) { console.error('[AXJLearn] erro ao salvar banco:', e.message); } return persistence.flush(); }
 function createPairingCode(user) {
   const code = String(crypto.randomInt(100000, 1000000));
   db.pairingCodes = db.pairingCodes.filter(p => p.userId !== user.id && p.expiresAt > Date.now());
@@ -650,25 +667,28 @@ function axiaMissing() {
   return missing;
 }
 function axiaConfigured() { return axiaMissing().length === 0; }
+const axiaProviderName = () => AXIA_GEMINI ? 'gemini' : 'axia';
 function axiaLimitation() {
   const missing = axiaMissing();
   if (!missing.length) return null;
   return 'A AXIA real ainda não está ligada neste servidor: falta cadastrar ' +
     missing.join(' e ') + ' no painel do Render (Environment). ' +
-    (AXIA_GEMINI ? 'Preset Gemini gratuito ativo: modelo ' + AXIA_MODEL + ' e base oficial do Google já estão prontos; falta só a chave gratuita do Google AI Studio. ' : '') +
+    (AXIA_GEMINI && !process.env.AXIA_BASE_URL ? 'Preset Gemini gratuito ativo: modelo ' + AXIA_MODEL + ' e base oficial do Google já estão prontos; falta só a chave gratuita do Google AI Studio. ' : '') +
     'Enquanto isso, esta é uma resposta local limitada, sem inteligência artificial.';
 }
 function axiaStatus() {
   const configured = axiaConfigured();
   return {
     configured,
-    provider: configured ? (AXIA_GEMINI ? 'gemini' : 'axia') : 'fallback-local',
+    provider: configured ? axiaProviderName() : 'fallback-local',
+    verified: false, // presença de variáveis não prova chave/modelo; só o uso real prova
     preset: AXIA_GEMINI ? 'gemini-gratuito' : null,
     missing: axiaMissing(),
     model: AXIA_MODEL || null,
     baseUrlConfigured: Boolean(process.env.AXIA_BASE_URL) || AXIA_GEMINI,
-    baseUrl: AXIA_GEMINI ? AXIA_BASE_URL : undefined,
-    freeTierNote: AXIA_GEMINI ? 'Gemini Flash-Lite no free tier do Google AI Studio, com limites por projeto; sem chave cadastrada, a AXIA não está ligada.' : undefined,
+    baseUrl: AXIA_GEMINI && !process.env.AXIA_BASE_URL ? AXIA_BASE_URL : undefined,
+    freeTierNote: AXIA_GEMINI && !configured ? 'Gemini Flash-Lite no free tier do Google AI Studio, com limites por projeto; sem chave cadastrada, a AXIA não está ligada.' : undefined,
+    providerWarning: AXIA_PROVIDER && AXIA_PROVIDER !== 'gemini' ? 'AXIA_PROVIDER="' + AXIA_PROVIDER + '" não é reconhecido; o preset gratuito é AXIA_PROVIDER=gemini.' : undefined,
     vision: configured,
     stream: configured,
     ...(configured ? {} : { limitation: axiaLimitation() }),
@@ -826,7 +846,19 @@ async function axiaProviderFetch(payload, externalSignal) {
     if (externalSignal) externalSignal.removeEventListener('abort', onAbort);
   }
 }
+let axiaDayKey = '', axiaDayCount = 0;
+const AXIA_DAILY_LIMIT = Math.max(10, Number(process.env.AXIA_DAILY_LIMIT) || 3000);
+function axiaDailyCapOk() {
+  const hoje = new Date().toISOString().slice(0, 10);
+  if (hoje !== axiaDayKey) { axiaDayKey = hoje; axiaDayCount = 0; }
+  axiaDayCount++;
+  return axiaDayCount <= AXIA_DAILY_LIMIT;
+}
 async function axiaProviderChat(providerMsgs, opts = {}) {
+  if (!axiaDailyCapOk()) {
+    const e = new Error('A AXIA atingiu o limite diário de uso do servidor. Tenta de novo amanhã — os cursos continuam funcionando sem ela.');
+    e.status = 429; throw e;
+  }
   const r = await axiaProviderFetch({
     messages: providerMsgs,
     temperature: opts.temperature != null ? opts.temperature : 0.7,
@@ -904,7 +936,7 @@ async function axiaVision(user, input) {
       ok: true,
       text: 'A IA respondeu num formato que eu não consegui validar, então não vou apontar nada na tua tela. Tenta de novo.',
       target: null, stepComplete: false, confidence: 0,
-      provider: 'axia', limitation: 'Resposta de visão inválida do provedor; nenhum alvo foi inventado.',
+      provider: axiaProviderName(), limitation: 'Resposta de visão inválida do provedor; nenhum alvo foi inventado.',
     };
   }
   let target = null;
@@ -923,7 +955,7 @@ async function axiaVision(user, input) {
     target,
     stepComplete: parsed.stepComplete === true,
     confidence: clamp01(parsed.confidence),
-    provider: 'axia',
+    provider: axiaProviderName(),
   };
 }
 
@@ -1043,7 +1075,7 @@ async function axiaLearningPlan(user, body) {
       return { ok: true, plan: fallbackPlan(goal, opts), provider: 'fallback-local',
         limitation: 'O provedor de IA devolveu um plano em formato inválido; montei o plano estrutural local em vez de fingir.' };
     }
-    return { ok: true, plan, provider: 'axia' };
+    return { ok: true, plan, provider: axiaProviderName() };
   } catch (e) {
     return { ok: true, plan: fallbackPlan(goal, opts), provider: 'fallback-local',
       limitation: (e && e.message) || 'O provedor de IA falhou; plano estrutural local.' };
@@ -1052,7 +1084,7 @@ async function axiaLearningPlan(user, body) {
 
 /* ---------- rotas de API ---------- */
 async function api(req, res, url) {
-  const ip = req.socket.remoteAddress || 'ip';
+  const ip = clientIp(req);
   const route = url.pathname;
 
   if (route === '/api/health') return sendJson(req, res, 200, {
@@ -1074,25 +1106,19 @@ async function api(req, res, url) {
     registros: { area: 'Certificados verificáveis (código/QR/página pública/PDF), portfólio privado, conquistas sem ranking, relatório de evolução, biblioteca offline e motores da AXIA', limits: recordsApi.LIMITS },
     social: { area: 'Comunidade com moderação/denúncia/bloqueio, Estúdio de Cursos gratuito, professores, laboratório, objetivos reais, conhecimento prévio e conversa virando aprendizagem', limits: socialApi.LIMITS },
     visual: { area: 'AXJ Visual: Axi em SVG modular, compositor de cenas validado e explicações ilustradas contextuais' },
-    persistence: {
-      type: 'json-file', schemaVersion: SCHEMA_VERSION, atomicWrite: true, backup: true,
-      databaseUrlConfigured: DATABASE_URL_CONFIGURED,
-      note: DATABASE_URL_CONFIGURED
-        ? 'DATABASE_URL cadastrada, mas a migração para PostgreSQL ainda não foi ativada neste servidor; o JSON atômico segue sendo a fonte da verdade.'
-        : 'Banco em arquivo JSON com escrita atômica e backup .bak. Para ficar definitivo, migrar para PostgreSQL via DATABASE_URL (ver README).',
-    },
+    persistence: persistence.status(),
   });
 
   if (route === '/api/auth/register' && req.method === 'POST') {
     if (rateLimited('reg:' + ip, 10, 15 * 60e3)) return sendJson(req, res, 429, { erro: 'Muitas tentativas. Espera um pouquinho.' });
     const b = await readBody(req);
     const name = clean(b.name, 80), email = clean(b.email, 160).toLowerCase(), password = String(b.password || '');
-    if (!name || !emailOk(email) || password.length < 8) return sendJson(req, res, 400, { erro: 'Confere nome, e-mail e senha (mínimo 8 caracteres).' });
+    if (!name || !emailOk(email) || password.length < 8 || password.length > 128) return sendJson(req, res, 400, { erro: 'Confere nome, e-mail e senha (mínimo 8 caracteres).' });
     if (db.users.some(u => u.email === email)) return sendJson(req, res, 409, { erro: 'Esse e-mail já tem conta. Tenta entrar.' });
-    const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent(), experience: experienceApi.emptyExperience(), files: filesApi.emptyFiles(), integrations: integrationsApi.emptyIntegrations(), records: recordsApi.emptyRecords(), social: socialApi.emptySocial() };
+    const user = { id: crypto.randomUUID(), name, email, emailVerified: false, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent(), experience: experienceApi.emptyExperience(), files: filesApi.emptyFiles(), integrations: integrationsApi.emptyIntegrations(), records: recordsApi.emptyRecords(), social: socialApi.emptySocial() };
     db.users.push(user);
     const t = startSession(user);
-    persistNow();
+    await persistNow();
     return sendJson(req, res, 201, { user: publicUser(user) }, { 'Set-Cookie': sessionCookie(req, t, SESSION_DAYS * 24 * 3600) });
   }
 
@@ -1101,10 +1127,13 @@ async function api(req, res, url) {
     const b = await readBody(req);
     const email = clean(b.email, 160).toLowerCase();
     const user = db.users.find(u => u.email === email);
+    if (rateLimited('login-email:' + email, 10, 15 * 60e3)) return sendJson(req, res, 429, { erro: 'Muitas tentativas pra essa conta. Espera um pouquinho.' });
     if (user && !user.passwordHash && user.googleSub) return sendJson(req, res, 401, { erro: 'Essa conta entra com o Google. Toca em “Entrar com Google”.' });
-    if (!user || !checkPassword(String(b.password || ''), user.passwordHash)) return sendJson(req, res, 401, { erro: 'E-mail ou senha não conferem.' });
+    const senhaOk = checkPassword(String(b.password || '').slice(0, 128),
+      user && user.passwordHash ? user.passwordHash : DUMMY_PASSWORD_HASH);
+    if (!user || !senhaOk) return sendJson(req, res, 401, { erro: 'E-mail ou senha não conferem.' });
     const t = startSession(user);
-    persistNow();
+    await persistNow();
     return sendJson(req, res, 200, { user: publicUser(user) }, { 'Set-Cookie': sessionCookie(req, t, SESSION_DAYS * 24 * 3600) });
   }
 
@@ -1124,16 +1153,25 @@ async function api(req, res, url) {
       user = db.users.find(u => u.email === perfil.email);
       if (user) {
         // E-mail já verificado pelo Google: vincula na conta que já existe, sem duplicar.
+        // Se a conta tinha senha de cadastro sem e-mail verificado, ela é
+        // invalidada: quem cadastrou o e-mail de outra pessoa não continua
+        // entrando depois que a dona prova a conta pelo Google.
+        if (user.passwordHash && !user.emailVerified) {
+          user.passwordHash = null;
+          user.sessionVersion = (user.sessionVersion || 0) + 1;
+          db.devices = db.devices.filter(d => d.userId !== user.id);
+        }
+        user.emailVerified = true;
         user.googleSub = perfil.sub;
         if (!user.name && perfil.name) user.name = perfil.name;
       } else {
-        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent(), experience: experienceApi.emptyExperience(), files: filesApi.emptyFiles(), integrations: integrationsApi.emptyIntegrations(), records: recordsApi.emptyRecords(), social: socialApi.emptySocial() };
+        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, emailVerified: true, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent(), experience: experienceApi.emptyExperience(), files: filesApi.emptyFiles(), integrations: integrationsApi.emptyIntegrations(), records: recordsApi.emptyRecords(), social: socialApi.emptySocial() };
         db.users.push(user);
       }
     }
     const t = startSession(user);
     const pairing = b.returnToApp ? createPairingCode(user) : null;
-    persistNow();
+    await persistNow();
     return sendJson(req, res, 200, { user: publicUser(user), ...(pairing ? { pairing } : {}) }, { 'Set-Cookie': sessionCookie(req, t, SESSION_DAYS * 24 * 3600) });
   }
 
@@ -1146,8 +1184,20 @@ async function api(req, res, url) {
       db.revokedSessions.push({ jtiHash: sha256(data.jti || ''), expiresAt: data.exp });
     }
     if (raw) db.sessions = db.sessions.filter(s => s.tokenHash !== sha256(raw + SESSION_SECRET));
-    persistNow();
+    await persistNow();
     return sendJson(req, res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, '', 0) });
+  }
+
+  /* Exportação da própria conta (backup pessoal): JSON com os dados da
+     pessoa, sem hash de senha, sem IDs internos de login e sem tokens. */
+  if (route === '/api/account/export' && req.method === 'GET') {
+    const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
+    if (rateLimited('export:' + u.id, 10, 60 * 60e3)) return sendJson(req, res, 429, { erro: 'Muitas exportações. Espera um pouquinho.' });
+    const data = sanitizeForExport(u);
+    const payload = { app: 'AXJLearn', exportedAt: new Date().toISOString(), schemaVersion: SCHEMA_VERSION,
+      checksum: checksumOf(JSON.stringify(data)), account: data };
+    return sendJson(req, res, 200, payload,
+      { 'Content-Disposition': 'attachment; filename="axjlearn-meus-dados.json"' });
   }
 
   if (route === '/api/me') {
@@ -1162,6 +1212,7 @@ async function api(req, res, url) {
   }
   if (route === '/api/state' && req.method === 'PUT') {
     const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
+    if (rateLimited('state:' + u.id, 240, 10 * 60e3)) return sendJson(req, res, 429, { erro: 'Sincronizando rápido demais. Espera um pouquinho.' });
     const b = await readBody(req, 2 * 1024 * 1024);
     if (!b.state || typeof b.state !== 'object') return sendJson(req, res, 400, { erro: 'Estado inválido.' });
     if (b.memory !== undefined && !applyMemory(u, b.memory)) return sendJson(req, res, 400, { erro: 'Memória inválida (máximo 100 itens de 500 caracteres).' });
@@ -1192,14 +1243,23 @@ async function api(req, res, url) {
     if (!entry) return sendJson(req, res, 404, { erro: 'Código inválido ou vencido. Gera outro no site.' });
     entry.used = true;
     const t = token();
-    db.devices.push({ id: crypto.randomUUID(), userId: entry.userId, name: clean(b.deviceName, 80) || 'Android', tokenHash: sha256(t), createdAt: Date.now(), lastSeenAt: Date.now() });
+    db.devices.push({ id: crypto.randomUUID(), userId: entry.userId, name: clean(b.deviceName, 80) || 'Android', tokenHash: sha256(t), createdAt: Date.now(), lastSeenAt: Date.now(), expiresAt: Date.now() + 180 * 24 * 3600e3 });
     saveDb();
     const u = db.users.find(x => x.id === entry.userId);
     return sendJson(req, res, 200, { deviceToken: t, user: u ? publicUser(u) : null });
   }
   if (route === '/api/devices' && req.method === 'GET') {
     const u = currentUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
-    return sendJson(req, res, 200, { devices: db.devices.filter(d => d.userId === u.id).map(d => ({ id: d.id, name: d.name, createdAt: d.createdAt, lastSeenAt: d.lastSeenAt })) });
+    return sendJson(req, res, 200, { devices: db.devices.filter(d => d.userId === u.id).map(d => ({ id: d.id, name: d.name, createdAt: d.createdAt, lastSeenAt: d.lastSeenAt, expiresAt: d.expiresAt || null })) });
+  }
+  const deviceRevoke = route.match(/^\/api\/devices\/([a-zA-Z0-9-]+)$/);
+  if (deviceRevoke && req.method === 'DELETE') {
+    const u = currentUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
+    const antes = db.devices.length;
+    db.devices = db.devices.filter(d => !(d.id === deviceRevoke[1] && d.userId === u.id));
+    if (db.devices.length === antes) return sendJson(req, res, 404, { erro: 'Aparelho não encontrado.' });
+    await persistNow();
+    return sendJson(req, res, 200, { ok: true, revoked: true });
   }
 
   /* sincronização site <-> Android: perfil, progresso, cursos criados,
@@ -1354,10 +1414,10 @@ async function api(req, res, url) {
     }
     try {
       const text = await axiaProviderChat(providerMessages(input.contexto, u, input.messages, input.attachments));
-      return sendJson(req, res, 200, { ok: true, text, reply: text, provider: 'axia' });
+      return sendJson(req, res, 200, { ok: true, text, reply: text, provider: axiaProviderName() });
     } catch (e) {
       console.error('[AXIA]', e.message);
-      return sendJson(req, res, e.status || 502, { ok: false, erro: e.message, error: e.message, provider: 'axia', limitation: e.message });
+      return sendJson(req, res, e.status || 502, { ok: false, erro: e.message, error: e.message, provider: axiaProviderName(), limitation: e.message });
     }
   }
 
@@ -1393,7 +1453,7 @@ async function api(req, res, url) {
           ? String(data.choices[0].message.content || '') : '';
         if (!text) throw new AxiaProviderError('O provedor da AXIA respondeu vazio. Tenta de novo.', 502);
         sendEvent({ type: 'delta', text });
-        sendEvent({ type: 'done', provider: 'axia', limitation: 'O provedor não entregou streaming nesta chamada; a resposta veio de uma vez.' });
+        sendEvent({ type: 'done', provider: axiaProviderName(), limitation: 'O provedor não entregou streaming nesta chamada; a resposta veio de uma vez.' });
         return res.end();
       }
       const reader = r.body.getReader();
@@ -1417,11 +1477,11 @@ async function api(req, res, url) {
         }
       }
       if (!sawDelta) throw new AxiaProviderError('O provedor da AXIA não enviou texto no streaming. Tenta de novo.', 502);
-      sendEvent({ type: 'done', provider: 'axia' });
+      sendEvent({ type: 'done', provider: axiaProviderName() });
       return res.end();
     } catch (e) {
       if (!res.writableEnded) {
-        sendEvent({ type: 'error', message: e.message || 'A AXIA não conseguiu responder agora.', limitation: e.message || undefined, provider: 'axia' });
+        sendEvent({ type: 'error', message: e.message || 'A AXIA não conseguiu responder agora.', limitation: e.message || undefined, provider: axiaProviderName() });
         res.end();
       }
       return;
@@ -1438,7 +1498,7 @@ async function api(req, res, url) {
       return sendJson(req, res, 200, await axiaVision(authUser(req), input));
     } catch (e) {
       console.error('[AXIA vision]', e.message);
-      return sendJson(req, res, e.status || 502, { ok: false, erro: e.message, error: e.message, text: '', target: null, stepComplete: false, confidence: 0, provider: 'axia', limitation: e.message });
+      return sendJson(req, res, e.status || 502, { ok: false, erro: e.message, error: e.message, text: '', target: null, stepComplete: false, confidence: 0, provider: axiaProviderName(), limitation: e.message });
     }
   }
 
@@ -1560,11 +1620,12 @@ function serveStatic(req, res, url) {
       sendStatic(req, res, logoCache, '.jpg', 'public, max-age=31536000, immutable', 'logo');
     });
   }
+  if (p.endsWith('.base64.txt')) { res.writeHead(404); return res.end('Não achei.'); }
   const file = path.normalize(path.join(PUBLIC_DIR, p));
-  if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end('Não pode.'); }
+  if (file !== PUBLIC_DIR && !file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403); return res.end('Não pode.'); }
   const ext = path.extname(file);
   const versionada = url.searchParams.get('v') === ASSET_VERSION && ['.js', '.css'].includes(ext);
-  const cacheKey = p + '?' + (url.searchParams.get('v') || '');
+  const cacheKey = p; // query não entra na chave: ?v= aleatório não enche a RAM
   const cached = staticCache.get(cacheKey);
   if (cached && Date.now() - cached.at < 60e3) {
     return sendStatic(req, res, cached.data, ext, versionada ? 'public, max-age=31536000, immutable' : 'no-cache, must-revalidate', cacheKey);
@@ -1577,6 +1638,7 @@ function serveStatic(req, res, url) {
       });
     }
     const data = p === '/index.html' ? renderIndex(raw) : raw;
+    if (staticCache.size > 60) staticCache.clear();
     staticCache.set(cacheKey, { data, at: Date.now() });
     // HTML sempre revalida e aponta para assets versionados: nunca mistura
     // página nova com JS/CSS velhos. Asset com a versão atual é imutável.
@@ -1590,7 +1652,29 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), payment=()');
+  if (IS_PROD && String(req.headers['x-forwarded-proto'] || '').includes('https')) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   try {
+    // Mutação com cookie só da própria origem e com JSON de verdade:
+    // form cross-site text/plain não monta pedido válido aqui.
+    if (url.pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      const origin = String(req.headers.origin || '');
+      if (origin) {
+        let originHost = '';
+        try { originHost = new URL(origin).host; } catch {}
+        if (originHost && originHost !== String(req.headers.host || '')) {
+          return sendJson(req, res, 403, { ok: false, erro: 'Origem não permitida.' });
+        }
+      }
+      const ct = String(req.headers['content-type'] || '').toLowerCase();
+      const len = Number(req.headers['content-length'] || 0);
+      if (len > 0 && ct && !ct.includes('application/json')) {
+        return sendJson(req, res, 415, { ok: false, erro: 'Formato não aceito.' });
+      }
+    }
     attachSessionRenewal(req, res);
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/verificar/') || url.pathname.startsWith('/portfolio/')) await api(req, res, url);
     else serveStatic(req, res, url);
@@ -1599,5 +1683,13 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) sendJson(req, res, e.status || 400, { ok: false, erro: e.status === 413 ? 'Pedido grande demais.' : 'Pedido inválido.' });
   }
 });
-server.listen(PORT, () => console.log(`[AXJLearn] no ar na porta ${PORT} · AXIA ${axiaConfigured() ? 'ligada (' + AXIA_MODEL + ')' : 'fallback-local, falta ' + axiaMissing().join(' e ')} · schema v${SCHEMA_VERSION}`));
+/* Sobe a persistência antes de aceitar pedidos: com DATABASE_URL, o estado
+   vem do PostgreSQL (ou o JSON é migrado pra lá na primeira vez). Sem ela,
+   comportamento idêntico ao de sempre no plano free. */
+(async () => {
+  const loaded = await persistence.init(db, migrateDb);
+  if (loaded.db !== db) { db = loaded.db; try { saveDbNow(); } catch {} }
+  persistence.startDailyBackup(() => db);
+  server.listen(PORT, () => console.log(`[AXJLearn] no ar na porta ${PORT} · AXIA ${axiaConfigured() ? 'ligada (' + AXIA_MODEL + ')' : 'fallback-local, falta ' + axiaMissing().join(' e ')} · schema v${SCHEMA_VERSION} · persistência ${persistence.status().type}`));
+})();
 

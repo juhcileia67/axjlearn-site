@@ -13,7 +13,7 @@
 const crypto = require('crypto');
 const { META_PATTERNS } = require('./anti-meta');
 
-const CONTENT_VERSION = '2026-12-23.11';
+const CONTENT_VERSION = '2026-12-23.12';
 const UPDATED_AT = '2026-12-23';
 const AUTHOR = 'AXJ Creative — conteúdo autoral AXJLearn';
 const OWN_LICENSE = 'Conteúdo próprio AXJLearn (uso dentro da plataforma); referências externas seguem a licença indicada em cada uma';
@@ -31,6 +31,17 @@ const FORMATOS = {
 const slug = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70);
 const hash = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+/* Embaralha opções de forma determinística (semente = id da questão):
+   a certa não fica sempre na mesma posição nem previsível entre aulas,
+   e a ordem é estável entre servidor, site e Android. */
+function shuffleOptions(seed, options, answerIndex) {
+  const idx = (options || []).map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) {
+    const j = parseInt(hash(seed + ':' + i).slice(0, 8), 16) % (i + 1);
+    [idx[i], idx[j]] = [idx[j], idx[i]];
+  }
+  return { options: idx.map(i => options[i]), answerIndex: idx.indexOf(answerIndex) };
+}
 const escXml = s => String(s || '').replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
 
 /* Referências verificáveis de apoio (não são o texto do curso).
@@ -125,7 +136,8 @@ function buildLesson(course, module, spec, mi, li) {
   const paragraphs = String(spec.teoria || '').split(/\n\n+/).map(s => s.trim()).filter(Boolean);
   const exercises = [];
   if (Array.isArray(spec.quiz)) {
-    const [prompt, options, answerIndex, resolution, hint] = spec.quiz;
+    const [prompt, rawOptions, rawAnswer, resolution, hint] = spec.quiz;
+    const { options, answerIndex } = shuffleOptions(id + '-ex1', rawOptions, rawAnswer);
     exercises.push({
       id: id + '-ex1', type: 'multipla-escolha', prompt, options, points: 50,
       hint: hint || 'Relê o trecho da teoria que trata disso e tenta de novo.',
@@ -150,7 +162,7 @@ function buildLesson(course, module, spec, mi, li) {
       sections: [
         { heading: spec.t, paragraphs: paragraphs.slice(0, 2) },
         ...(paragraphs.length > 2 ? [{ heading: concepts[2] ? concepts[2].term + ' na prática' : spec.t + ' em detalhe', paragraphs: paragraphs.slice(2) }] : []),
-        { heading: 'Palavras-chave: ' + concepts.map(c => c.term).join(', '), paragraphs: concepts.map(c => `${c.term}: ${c.definition}`) },
+        { heading: 'Palavras-chave: ' + concepts.map(c => c.term).join(', '), paragraphs: concepts.filter(c => c.definition).map(c => `${c.term}: ${c.definition}`) },
       ],
     },
     concepts,
@@ -220,17 +232,18 @@ function buildCourse(spec) {
     return module;
   });
   const lessons = modules.flatMap(m => m.lessons);
-  const finalQuestions = ((spec.final && spec.final.questoes) || []).map((q, i) => ({
-    id: `${spec.id}-final-q${i + 1}`, topic: q[3] || spec.title, prompt: q[0],
-    options: q[1], answerIndex: q[2],
-  }));
+  const finalQuestions = ((spec.final && spec.final.questoes) || []).map((q, i) => {
+    const qid = `${spec.id}-final-q${i + 1}`;
+    const { options, answerIndex } = shuffleOptions(qid, q[1], q[2]);
+    return { id: qid, topic: q[3] || spec.title, prompt: q[0], options, answerIndex };
+  });
   const course = {
     id: spec.id, title: spec.title, area: spec.area, level: spec.level,
     formato: spec.formato || 'minicurso',
     formatoRotulo: FORMATOS[spec.formato || 'minicurso'] || spec.formato,
     desc: spec.desc, syllabus: spec.ementa, objectives: spec.objetivos || [],
     prerequisites: spec.pre || ['nenhum — começa do zero'],
-    workloadHours: spec.cargaHoras || Math.max(1, Math.ceil(lessons.reduce((n, l) => n + l.minutes, 0) / 60)),
+    workloadHours: Math.min(spec.cargaHoras || Infinity, Math.max(1, Math.ceil(lessons.reduce((n, l) => n + l.minutes, 0) / 60 * 1.5))),
     modules, lessonsCount: lessons.length,
     minutesTotal: lessons.reduce((n, l) => n + l.minutes, 0),
     finalAssessment: {

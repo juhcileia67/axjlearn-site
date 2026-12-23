@@ -231,8 +231,8 @@
         <button type="button" class="btn secundario axj-imagem-btn" data-axj-img-alternar aria-expanded="${visivel}" aria-controls="${id}">${visivel ? 'Ocultar imagem' : 'Mostrar imagem'}</button>
         <button type="button" class="btn secundario axj-imagem-btn" data-axj-img-ampliar>Ampliar</button>
       </span></div>
-      <div id="${id}" class="axj-imagem-corpo" ${visivel ? '' : 'hidden'}>${svg}
-      <figcaption>${esc(legenda || alt)}<br><small>Ilustração própria do AXJLearn, desenhada para este tema (SVG leve, não é foto).</small></figcaption></div>
+      <div id="${id}" class="axj-imagem-corpo" ${visivel ? '' : 'hidden'}>${svg}</div>
+      <figcaption>${esc(legenda || alt)}<br><small>Ilustração própria do AXJLearn, desenhada para este tema (SVG leve, não é foto).</small></figcaption>
     </figure>`;
   }
   function aula(aula, curso) {
@@ -411,14 +411,14 @@
       const cena = window.AXJ_VISUAL.selecionar(ctx);
       const legendaV = ctx.legenda || ('Observe o desenho do Axi e ligue cada parte ao que foi explicado sobre ' + (ctx.titulo || 'este assunto') + '.');
       return `<figure class="axj-imagem axj-ilustrada" data-axj-ilustrada-figura data-tipo="${esc(ctx.tipo || 'desenhos')}">` +
-        `<div class="axj-imagem-corpo">${window.AXJ_VISUAL.comporCena(cena, 0)}` +
-        `<figcaption>${esc(legendaV)}<br><small>Desenho próprio do AXJLearn com o Axi, combinada para este assunto (SVG leve, não é foto).</small></figcaption></div></figure>`;
+        `<div class="axj-imagem-corpo">${window.AXJ_VISUAL.comporCena(cena, 0)}</div>` +
+        `<figcaption>${esc(legendaV)}<br><small>Desenho próprio do AXJLearn com o Axi, combinada para este assunto (SVG leve, não é foto).</small></figcaption></figure>`;
     }
     const titulo = ctx.titulo || 'este assunto';
     const legenda = ctx.legenda || ('Observe o desenho e ligue cada parte ao que foi explicado sobre ' + titulo + '.');
     return `<figure class="axj-imagem axj-ilustrada" data-axj-ilustrada-figura data-tipo="${esc(ctx.tipo || 'desenhos')}">` +
-      `<div class="axj-imagem-corpo">${svgCombinado(ctx)}` +
-      `<figcaption>${esc(legenda)}<br><small>Ilustração própria do AXJLearn, combinada para este assunto (SVG leve, não é foto).</small></figcaption></div></figure>`;
+      `<div class="axj-imagem-corpo">${svgCombinado(ctx)}</div>` +
+      `<figcaption>${esc(legenda)}<br><small>Ilustração própria do AXJLearn, combinada para este assunto (SVG leve, não é foto).</small></figcaption></figure>`;
   }
 
   function extrairPassos(texto) {

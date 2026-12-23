@@ -16,10 +16,10 @@ html[data-theme="claro"]{
   --papel:#faf7f1; --papel-2:#f3ede1; --superficie:#ffffff; --superficie-2:#f7f2e8;
   --tinta:#1c1a24; --tinta-2:#45404f; --suave:#6f6879;
   --linha:#e7dfd0; --linha-2:#d9cfba;
-  --acento:#e4572e; --acento-forte:#c2431f; --acento-suave:#fdeee7; --sobre-acento:#ffffff;
-  --verde:#0e7c7b; --verde-suave:#e2f2f1;
+  --acento:#c2431f; --acento-forte:#a53718; --acento-suave:#fdeee7; --sobre-acento:#ffffff;
+  --verde:#0a6564; --verde-suave:#e2f2f1;
   --violeta:#6c4bd8; --violeta-suave:#efeaff;
-  --amarelo:#b97e10; --amarelo-suave:#fdf3dc;
+  --amarelo:#8a5f08; --amarelo-suave:#fdf3dc;
   --erro:#c0392b; --erro-suave:#fdecea;
   --placa:#fff6e3; --placa-linha:#e7dfd0;
   --vidro:rgba(255,253,249,.80); --vidro-linha:rgba(255,255,255,.65);
@@ -440,7 +440,7 @@ details.faq p{color:var(--suave);padding-bottom:18px}
 .axia-bolha-wrap{
   position:fixed;right:16px;z-index:80;
   bottom:calc(var(--menu-altura) + env(safe-area-inset-bottom,0px) + 14px);
-  display:flex;flex-direction:column;align-items:flex-end;gap:10px;touch-action:none;
+  display:flex;flex-direction:column;align-items:flex-end;gap:10px;
 }
 body.sem-menu .axia-bolha-wrap{bottom:18px}
 .bolha-botao{
@@ -731,3 +731,7 @@ body.sem-menu .toast{bottom:22px}
   .sync-pill span{display:none}
   .marca-texto small{display:none}
 }
+
+/* Arrastar só no botão/cabeçalho da bolha; mensagens rolam no toque. */
+#bolhaBotao,.bolha-cabeca{touch-action:none}
+.bolha-painel{touch-action:pan-y}

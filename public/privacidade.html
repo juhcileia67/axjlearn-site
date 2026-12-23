@@ -10,7 +10,7 @@
 <script>
 (function(){try{var t=localStorage.getItem('axjlearn-theme');if(t!=='claro'&&t!=='escuro'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'escuro':'claro';}document.documentElement.dataset.theme=t;}catch(e){}})();
 </script>
-<link rel="stylesheet" href="/styles.css?v=20261222-8">
+<link rel="stylesheet" href="/styles.css?v=20261223-24">
 </head>
 <body class="sem-menu">
 <header class="topo">
@@ -24,7 +24,7 @@
 <main class="privacidade">
   <span class="eyebrow"><i></i> Seus dados, sem letra miúda escondida</span>
   <h1>Política de Privacidade</h1>
-  <p class="sub">Atualizada em <strong>22 de dezembro de 2026</strong>.</p>
+  <p class="sub">Atualizada em <strong>23 de dezembro de 2026</strong>.</p>
 
   <section class="cartao privacidade-cartao">
     <h2>Quem cuida do AXJLearn</h2>
@@ -42,7 +42,7 @@
       <li><strong>Conversas com a AXIA:</strong> o histórico das conversas que você tiver com a AXIA pode ficar guardado na sua conta para você continuar de onde parou e sincronizar entre site e aplicativo. Você pode apagar conversas na tela da AXIA.</li>
       <li><strong>Anexos:</strong> imagens e documentos que você anexar numa pergunta são enviados para a AXIA responder sobre eles. Documentos de texto podem ser lidos no seu próprio aparelho antes do envio.</li>
       <li><strong>Preferências:</strong> tema claro/escuro, jeito de aprender e nível de partida, para o site e o aplicativo abrirem do seu jeito.</li>
-      <li><strong>Cookie de sessão:</strong> um cookie chamado <code>axj_session</code> mantém você conectado depois de entrar. Ele não serve para publicidade.</li>
+      <li><strong>Cookie de sessão:</strong> um cookie chamado <code>axj_session</code> mantém você conectado por até 180 dias, renovando com o uso. Ele não serve para publicidade. Ao sair da conta, os dados guardados neste aparelho (conversas, progresso local, arquivos e cursos offline) são apagados daqui.</li>
     </ul>
   </section>
 
@@ -71,13 +71,31 @@
 
   <section class="cartao privacidade-cartao">
     <h2>AXIA, nossa professora virtual</h2>
-    <p>Quando a AXIA estiver ligada, as mensagens e anexos que você enviar para ela podem ser processados pelo serviço de inteligência artificial configurado no servidor, só para gerar a resposta, montar seu plano e ajudar no seu estudo.</p>
+    <p>Quando a AXIA estiver ligada, as mensagens e anexos que você enviar para ela podem ser processados pelo provedor de inteligência artificial configurado no servidor (a opção preparada é o Google Gemini; no plano gratuito dele, o Google pode usar o conteúdo para melhorar os produtos dele), só para gerar a resposta, montar seu plano e ajudar no seu estudo.</p>
     <p>Não manda para a AXIA senha, código de banco, documento completo nem outra informação que você não queira compartilhar numa conversa.</p>
   </section>
 
   <section class="cartao privacidade-cartao">
     <h2>Onde o site fica hospedado</h2>
     <p>O site do AXJLearn fica hospedado no <strong>Render</strong>. Como em qualquer site, o serviço de hospedagem pode registrar informações técnicas básicas de acesso para manter o site no ar e seguro.</p>
+  </section>
+
+  <section class="cartao privacidade-cartao">
+    <h2>Comunidade, arquivos, conexões e vida real</h2>
+    <ul>
+      <li><strong>Comunidade:</strong> posts e comentários que você publicar podem ser vistos por outras pessoas da plataforma, com moderação, denúncia e bloqueio. Não publique dado pessoal seu ou de outra pessoa.</li>
+      <li><strong>Central de Arquivos:</strong> arquivos que você enviar ficam na sua conta (ou só neste aparelho, se você escolher), com limites de tamanho mostrados na tela. A AXIA só lê um arquivo quando você pede.</li>
+      <li><strong>Conexões:</strong> ao ligar serviços como Google Drive, Agenda ou Tasks, o acesso é autorizado por você na tela do próprio Google, com permissão mínima, e pode ser desligado. Buscas de pesquisa podem enviar o termo buscado para Wikipédia, OpenAlex, Google Books e GitHub.</li>
+      <li><strong>“Mãe, como faz?”:</strong> contatos de confiança ficam só neste aparelho. Localização só é usada se você autorizar na hora, para mostrar ajuda perto de você; nada é enviado automaticamente para polícia ou serviço de emergência.</li>
+      <li><strong>Microfone e voz:</strong> falar com a AXIA usa o reconhecimento de fala do seu navegador/aparelho, só quando você toca no microfone.</li>
+      <li><strong>Guardado no aparelho:</strong> progresso, conversas, cursos offline e preferências podem ficar no armazenamento local do navegador para funcionar sem internet e sincronizar depois.</li>
+      <li><strong>Certificados e portfólio:</strong> certificado tem página pública de verificação com nome, curso e nota. Portfólio é privado; link público só existe se você ativar.</li>
+    </ul>
+  </section>
+
+  <section class="cartao privacidade-cartao">
+    <h2>Exportar seus dados</h2>
+    <p>Logada na sua conta, você pode baixar uma cópia dos seus dados em JSON pelo endereço <code>/api/account/export</code> (sem senha nem chaves internas).</p>
   </section>
 
   <section class="cartao privacidade-cartao">

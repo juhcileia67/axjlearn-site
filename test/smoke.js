@@ -9,6 +9,7 @@ const { spawn } = require('child_process');
 const http = require('http');
 const fs = require('fs'); const os = require('os'); const path = require('path');
 const crypto = require('crypto');
+const { COURSES } = require('../src/content');
 
 const SERVER = path.join(__dirname, '..', 'server.js');
 const assetVersion = (fs.readFileSync(SERVER, 'utf8').match(/ASSET_VERSION = '([^']+)'/) || [])[1];
@@ -86,7 +87,7 @@ const mockAxia = http.createServer((req, res) => {
 let child = null;
 async function startServer(port, envExtra, dir = dataDir) {
   const env = { ...process.env, PORT: String(port), DATA_DIR: dir, SESSION_SECRET: 'teste-local' };
-  delete env.AXIA_API_KEY; delete env.AXIA_MODEL; delete env.AXIA_BASE_URL; delete env.GOOGLE_CLIENT_ID; delete env.DATABASE_URL;
+  delete env.AXIA_API_KEY; delete env.AXIA_MODEL; delete env.AXIA_BASE_URL; delete env.AXIA_PROVIDER; delete env.GOOGLE_CLIENT_ID; delete env.DATABASE_URL;
   child = spawn(process.execPath, [SERVER], { env: { ...env, ...envExtra }, stdio: 'pipe' });
   child.stderr.on('data', d => process.stderr.write('[server] ' + d));
   const base = 'http://127.0.0.1:' + port;
@@ -318,10 +319,10 @@ async function sseEvents(res) {
     check('certificado forjado pelo cliente é recusado', !(d.state.certificates || []).length && d.state.progress['curso:programacao-zero'] !== 'done');
     r = await fetch(BASE + '/api/courses/programacao-zero/assessment', { headers: { Cookie: cookie } }); d = await r.json();
     check('avaliação final sem gabarito exposto', r.ok && d.passScore === 70 && d.questions.every(q => !('answer' in q)));
-    r = await post(BASE, '/api/courses/programacao-zero/assessment', { answers: [1, 0, 1, 0], project: 'não sei ainda, vou revisar e tentar de novo com calma depois de estudar mais um pouco.' }, { Cookie: cookie });
+    r = await post(BASE, '/api/courses/programacao-zero/assessment', { answers: COURSES.find(c => c.id === 'programacao-zero').finalAssessment.questions.map(q => (q.answerIndex + 1) % q.options.length), project: 'não sei ainda, vou revisar e tentar de novo com calma depois de estudar mais um pouco.' }, { Cookie: cookie });
     d = await r.json();
     check('sem demonstrar, certificado fica bloqueado', r.ok && d.passed === false && !d.certificate);
-    r = await post(BASE, '/api/courses/programacao-zero/assessment', { answers: [0, 1, 0, 1], project: 'Meu programa recebe a nota que o usuário digita, se a nota for maior que sete ele mostra aprovado, senão mostra revisar; eu testo com notas diferentes pra conferir o resultado.' }, { Cookie: cookie });
+    r = await post(BASE, '/api/courses/programacao-zero/assessment', { answers: COURSES.find(c => c.id === 'programacao-zero').finalAssessment.questions.map(q => q.answerIndex), project: 'Meu programa recebe a nota que o usuário digita, se a nota for maior que sete ele mostra aprovado, senão mostra revisar; eu testo com notas diferentes pra conferir o resultado.' }, { Cookie: cookie });
     d = await r.json();
     check('com domínio demonstrado, certificado libera', r.ok && d.passed === true && !!d.certificate);
 
