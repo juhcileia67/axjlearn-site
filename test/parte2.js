@@ -128,8 +128,8 @@ const CONTEUDO_APICULTURA =
     });
     let r, d;
     r = await fetch(BASE + '/api/health'); d = await r.json();
-    check('health: parte 2 + 12 modos + schema v8',
-      d.parte2.parte === 2 && d.parte2.modes.length === 12 && d.persistence.schemaVersion === 8);
+    check('health: parte 2 + 12 modos + schema v9',
+      d.parte2.parte === 2 && d.parte2.modes.length === 12 && d.persistence.schemaVersion === 9);
     r = await fetch(BASE + '/api/parte2');
     check('parte2 exige conta (401 sem login)', r.status === 401);
 
@@ -348,8 +348,8 @@ const CONTEUDO_APICULTURA =
     check('parte2 persiste após reinício (migração aditiva v5)',
       d.parte2.lessons.some(l => l.id === lessonId) && d.parte2.projects.some(p => p.id === projectId));
     const dbFile = JSON.parse(fs.readFileSync(path.join(dataDir, 'axjlearn-db.json'), 'utf8'));
-    check('banco schema v8 com parte2 por conta e dados antigos preservados',
-      dbFile.schemaVersion === 8 && dbFile.users.every(u => u.parte2 && u.expansion && u.studies && u.state));
+    check('banco schema v9 com parte2 por conta e dados antigos preservados',
+      dbFile.schemaVersion === 9 && dbFile.users.every(u => u.parte2 && u.expansion && u.studies && u.state));
     check('gabarito guardado só no servidor (existe no banco, não no payload)',
       JSON.stringify(dbFile).includes('answerIndex'));
 

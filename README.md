@@ -838,3 +838,29 @@ NotebookLM (API em preview, contas pessoais), OneDrive, Dropbox, Canva,
 Notion, Classroom e Moodle ficam planejados com requisitos listados;
 Colab e Scholar são link/importação. A AXIA só usa recurso conectado e
 autorizado.
+
+**Registros de aprendizagem** (`src/records.js`, `src/qrcode.js`,
+`public/registros.js`, `public/offline.js`, `public/sw.js`, schema v9
+aditivo, asset `20261223-22`): certificados verificáveis com código
+`AXJ-XXXX-XXXX-XXXX`, QR real gerado no servidor (sem dependência),
+página pública `/verificar/<código>`, API pública
+`/api/certificates/verify/<código>` e PDF do certificado — tudo só com
+domínio demonstrado ≥ 70 corrigido no servidor; registro sem domínio não
+ganha código nem QR. Portfólio automático (certificados, projetos,
+práticas e exercícios demonstrados) privado por padrão, visibilidade item
+a item, itens externos, exportação PDF/HTML/JSON e link público opcional
+`/portfolio/<token>` (token guardado só como hash; gerar outro invalida o
+anterior). Galeria de conquistas sem ranking e relatório de evolução por
+evidência demonstrada. Biblioteca offline: service worker com a casca do
+app (API pessoal nunca em cache), manifest instalável, download de curso
+completo pro IndexedDB (gabarito só como hash), fila de ações offline com
+`clientId` idempotente e sincronização posterior em
+`POST /api/offline/sync-queue` corrigindo exercícios no servidor —
+certificado nunca sai offline. Modo leve automático pra aparelho fraco
+(memória/núcleos/economia de dados) sem tirar conteúdo. Gerenciador de
+motores da AXIA: preferência automático/online/convencional/local,
+personalidade compartilhada, memória local neste aparelho com
+sincronização opcional e modelo local preferido — o motor local continua
+sendo parte própria da atualização final do Android (download opcional
+separado do APK, teste no aparelho); no site ele aparece como ainda não
+instalado, sem simular IA offline.

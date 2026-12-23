@@ -1,0 +1,41 @@
+/* AXJLearn — registros: certificados, portfólio, conquistas, relatório,
+   biblioteca offline e motores da AXIA. Mobile primeiro, temas claro/escuro. */
+.reg-painel{background:var(--superficie,#fff);border:1px solid var(--linha,#e7dfd0);border-radius:22px;padding:20px;margin:18px 0}
+.reg-painel label{display:block;font-weight:650;margin:14px 0 6px}
+.reg-painel input[type="text"],.reg-painel input[type="url"],.reg-painel textarea,.reg-painel select{
+  width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--linha,#e7dfd0);
+  border-radius:14px;background:var(--papel,#faf7f1);color:var(--tinta,#1c1a24);font:inherit}
+.reg-checks{display:grid;gap:10px;margin:16px 0}
+.reg-checks label,.reg-visivel{display:flex;align-items:center;gap:10px;font-weight:600;min-height:44px}
+.reg-checks input,.reg-visivel input{width:22px;height:22px;accent-color:var(--acento,#e4572e)}
+.reg-qr{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin-top:16px}
+.reg-qr img{background:#fff;border:1px solid var(--linha,#e7dfd0);border-radius:16px;padding:8px}
+.reg-cert code{font-size:1.05rem;letter-spacing:.04em}
+.reg-barra{height:10px;border-radius:99px;background:rgba(128,118,140,.18);overflow:hidden;margin:10px 0}
+.reg-barra i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--verde,#0e7c7b),var(--acento,#e4572e))}
+.reg-conquista{opacity:.78}
+.reg-conquista.desbloqueada{opacity:1;border-color:var(--verde,#0e7c7b)}
+.reg-medalha{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:16px;
+  background:var(--superficie-suave,#efeaff);color:var(--violeta,#6c4bd8)}
+.reg-conquista.desbloqueada .reg-medalha{background:var(--verde,#0e7c7b);color:#fff}
+.reg-lista{line-height:1.6;padding-left:22px}
+.reg-lista li{margin:10px 0}
+.reg-aula-offline{border:1px solid var(--linha,#e7dfd0);border-radius:16px;padding:14px 16px;margin:12px 0;background:var(--papel,#faf7f1)}
+.reg-aula-offline summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.reg-exercicio{border-top:1px dashed var(--linha,#e7dfd0);padding:12px 0}
+.reg-opcao{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:550}
+.reg-opcao input{width:22px;height:22px;accent-color:var(--acento,#e4572e)}
+.reg-exercicio textarea{width:100%;box-sizing:border-box;border:1px solid var(--linha,#e7dfd0);border-radius:14px;padding:12px;font:inherit}
+
+/* Modo leve pra aparelho fraco: sem animação decorativa, sem sombra pesada. */
+html.axj-lite *,html.axj-lite *::before,html.axj-lite *::after{
+  animation:none!important;transition:none!important;box-shadow:none!important;backdrop-filter:none!important}
+html.axj-lite img{content-visibility:auto}
+@media (prefers-reduced-motion:reduce){
+  .reg-barra i{transition:none}
+}
+@media (max-width:560px){
+  .reg-painel{padding:16px;border-radius:18px}
+  .reg-qr{flex-direction:column}
+  .reg-qr img{width:150px;height:150px}
+}
