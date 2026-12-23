@@ -58,7 +58,7 @@ const req = (base, method, route, body, headers = {}) => fetch(base + route, {
     });
     let r, d;
     r = await fetch(BASE + '/api/health'); d = await r.json();
-    check('health: expansão parte 1 + schema v7 (parte 2 aditiva)', d.expansion.parte === 1 && d.persistence.schemaVersion === 7);
+    check('health: expansão parte 1 + schema v8 (parte 2 aditiva)', d.expansion.parte === 1 && d.persistence.schemaVersion === 8);
 
     r = await fetch(BASE + '/api/expansion');
     check('expansion exige conta (401 sem login)', r.status === 401);
@@ -252,8 +252,8 @@ const req = (base, method, route, body, headers = {}) => fetch(base + route, {
       d.expansion.diagnostic.status === 'concluido' &&
       d.expansion.learningMap.nodes.some(n => n.id === 'no-android'));
     const dbFile = JSON.parse(fs.readFileSync(path.join(dataDir, 'axjlearn-db.json'), 'utf8'));
-    check('banco schema v7 com expansion por conta e dados antigos preservados',
-      dbFile.schemaVersion === 7 && dbFile.users.every(u => u.expansion && u.studies && u.state));
+    check('banco schema v8 com expansion por conta e dados antigos preservados',
+      dbFile.schemaVersion === 8 && dbFile.users.every(u => u.expansion && u.studies && u.state));
   } catch (e) {
     console.error(e); falhas++;
   } finally {

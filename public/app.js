@@ -1313,7 +1313,7 @@ function render() {
   document.body.classList.toggle('sem-menu', !user);
   document.body.classList.toggle('logado', !!user);
   document.body.classList.toggle('deslogado', !user);
-  $$('#menuInferior button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view || (b.dataset.nav === 'mais' && ['espaco', 'biblioteca', 'certificados', 'comunidade', 'conectar', 'configuracoes', 'vida'].includes(view))));
+  $$('#menuInferior button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view || (b.dataset.nav === 'mais' && ['espaco', 'biblioteca', 'certificados', 'comunidade', 'conectar', 'configuracoes', 'vida', 'arquivos', 'conexoes', 'fontes'].includes(view))));
   $$('#topoLinks button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view));
   if (view === 'curso' || view === 'aula') { const c = qualquerCurso(String(param || '').split('|')[0]); if (c) contextoAtual = contextoCurso(c, view === 'aula' ? 'aula atual' : ''); }
   else if (view === 'guia') { const g = C.guides.find(x => x.id === param); if (g) contextoAtual = { modo: 'guia', tela: 'guia', guia: g.title }; }
@@ -1339,6 +1339,8 @@ function abrirMais() {
       ${item('vida', 'coracao', 'Vida real', 'Mãe, como faz? — guias do dia a dia')}
       ${item('espaco', 'usuario', 'Meu espaço', 'Progresso, mapa, anotações e projetos')}
       ${item('biblioteca', 'livro', 'Biblioteca', 'Cursos, guias e materiais salvos')}
+      ${item('arquivos', 'pasta', 'Central de Arquivos', 'Seus arquivos e materiais, pastas, versões e offline')}
+      ${item('conexoes', 'engrenagem', 'Conexões', 'Drive, Agenda, pesquisa e serviços ligados')}
       ${item('fontes', 'livro', 'Fontes e curadoria', 'De onde vem cada conteúdo, licença e revisão')}
       ${item('certificados', 'premio', 'Certificados', 'Só com aprendizagem demonstrada')}
       ${item('comunidade', 'pessoas', 'Comunidades', 'Grupos e mural')}

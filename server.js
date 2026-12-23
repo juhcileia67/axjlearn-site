@@ -21,12 +21,14 @@ const AXIA_BASE_URL = String(process.env.AXIA_BASE_URL || 'https://api.openai.co
 const AXIA_TIMEOUT_MS = Math.min(120000, Math.max(1000, Number(process.env.AXIA_TIMEOUT_MS) || 30000));
 const AXIA_RATE_LIMIT = Math.min(1000, Math.max(1, Number(process.env.AXIA_RATE_LIMIT_PER_10MIN) || 60));
 const DATABASE_URL_CONFIGURED = Boolean(String(process.env.DATABASE_URL || '').trim());
-const SCHEMA_VERSION = 7;
-const ASSET_VERSION = '20261223-20';
+const SCHEMA_VERSION = 8;
+const ASSET_VERSION = '20261223-21';
 const { createStudies } = require('./src/studies');
 const { createExpansion } = require('./src/expansion');
 const { createParte2 } = require('./src/parte2');
 const { createExperience } = require('./src/experience');
+const { createFiles } = require('./src/files');
+const { createIntegrations } = require('./src/integrations');
 const { createContentApi } = require('./src/content');
 const { generatedMetaErrors, hasExample } = require('./src/content/anti-meta');
 /* Meus Estudos (Modo Imersão): módulo próprio; dependências por função para
@@ -58,6 +60,14 @@ const contentApi = createContentApi({ clean: (...a) => clean(...a), saveDb: () =
 const experienceApi = createExperience({
   clean: (...a) => clean(...a), saveDb: () => saveDb(), expansionApi, contentApi,
 });
+/* Central de Arquivos (21) + Conexões/integrações (22). */
+const filesApi = createFiles({
+  clean: (...a) => clean(...a), dataDir: DATA_DIR, saveDb: () => saveDb(),
+  axiaConfigured, axiaLimitation, axiaProviderChat, axiaSystemMessages, parseJsonObject,
+});
+const integrationsApi = createIntegrations({
+  clean: (...a) => clean(...a), saveDb: () => saveDb(), googleClientId: GOOGLE_CLIENT_ID,
+});
 const emptyState = () => ({ profile: {}, preferences: {}, progress: {}, saved: [], notes: [], materials: [], createdCourses: [], projects: [], achievements: [], communityPosts: [], conversations: [], assessments: {}, certificates: [], updatedAt: null });
 
 /* ---------- banco em arquivo JSON: migração + escrita atômica + backup ----------
@@ -68,6 +78,7 @@ const emptyState = () => ({ profile: {}, preferences: {}, progress: {}, saved: [
    Schema v5: + parte2 (modos de aula, projetos Aprender Fazendo, trilhas).
    Schema v6: + content (banco de conteúdo/progresso demonstrado).
    Schema v7: + experience (boas-vindas/início/memória educacional/curiosidades).
+   Schema v8: + files (Central de Arquivos) e integrations (metadados de Conexões, sem token).
    A migração só
    ACRESCENTA o que falta e preserva contas/campos desconhecidos: nada some.
    Caminho definitivo (documentado no README): PostgreSQL via DATABASE_URL;
@@ -92,6 +103,8 @@ function migrateDb(raw) {
     parte2Api.ensureParte2(u); // v5: acrescenta Parte 2, aditivo
     contentApi.ensureContent(u); // v6: banco de conteúdo (matrícula/modalidade/progresso demonstrado)
     experienceApi.ensureExperience(u); // v7: experiência inicial/memória educacional/curiosidades
+    filesApi.ensureFiles(u); // v8: Central de Arquivos
+    integrationsApi.ensureIntegrations(u); // v8: metadados de conexões (nunca token)
   }
   out.schemaVersion = SCHEMA_VERSION;
   return out;
@@ -1023,6 +1036,8 @@ async function api(req, res, url) {
       formatos: [...new Set(contentApi.COURSES.map(c => c.formato))] },
     parte2: { parte: 2, area: 'Modos de aula, Aprender Fazendo (projetos reais) e trilhas inteligentes', modes: parte2Api.MODE_IDS, limits: parte2Api.LIMITS },
     experience: { area: 'O que te trouxe até aqui?, página inicial adaptativa/personalizada, memória educacional autorizada e Caixa de Curiosidades', limits: experienceApi.LIMITS },
+    arquivos: { area: 'Central de Arquivos e Materiais Pessoais', limits: filesApi.publicLimits() },
+    conexoes: { area: 'Conexões: levantamento técnico e integrações reais (Google no navegador, pesquisa, GitHub público)' },
     persistence: {
       type: 'json-file', schemaVersion: SCHEMA_VERSION, atomicWrite: true, backup: true,
       databaseUrlConfigured: DATABASE_URL_CONFIGURED,
@@ -1038,7 +1053,7 @@ async function api(req, res, url) {
     const name = clean(b.name, 80), email = clean(b.email, 160).toLowerCase(), password = String(b.password || '');
     if (!name || !emailOk(email) || password.length < 8) return sendJson(req, res, 400, { erro: 'Confere nome, e-mail e senha (mínimo 8 caracteres).' });
     if (db.users.some(u => u.email === email)) return sendJson(req, res, 409, { erro: 'Esse e-mail já tem conta. Tenta entrar.' });
-    const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent(), experience: experienceApi.emptyExperience() };
+    const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent(), experience: experienceApi.emptyExperience(), files: filesApi.emptyFiles(), integrations: integrationsApi.emptyIntegrations() };
     db.users.push(user);
     const t = startSession(user);
     persistNow();
@@ -1076,7 +1091,7 @@ async function api(req, res, url) {
         user.googleSub = perfil.sub;
         if (!user.name && perfil.name) user.name = perfil.name;
       } else {
-        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent(), experience: experienceApi.emptyExperience() };
+        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent(), experience: experienceApi.emptyExperience(), files: filesApi.emptyFiles(), integrations: integrationsApi.emptyIntegrations() };
         db.users.push(user);
       }
     }
@@ -1107,7 +1122,7 @@ async function api(req, res, url) {
   /* estado do aluno (site e Android, mesma conta) */
   if (route === '/api/state' && req.method === 'GET') {
     const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
-    return sendJson(req, res, 200, { state: u.state || emptyState(), conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u), expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u), parte2: parte2Api.publicParte2(u), content: contentApi.publicContent(u), experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u) });
+    return sendJson(req, res, 200, { state: u.state || emptyState(), conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u), expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u), parte2: parte2Api.publicParte2(u), content: contentApi.publicContent(u), experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u), files: filesApi.publicFiles(u), integrations: integrationsApi.publicIntegrations(u) });
   }
   if (route === '/api/state' && req.method === 'PUT') {
     const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
@@ -1122,7 +1137,7 @@ async function api(req, res, url) {
     if (b.content) contentApi.mergeContent(u, b.content); // só campos do aluno; domínio/certificado são do servidor
     if (b.experience) { try { experienceApi.mergeExperience(u, b.experience); } catch (e) { return sendJson(req, res, e.status || 400, { ok: false, erro: e.message }); } }
     saveDb();
-    return sendJson(req, res, 200, { ok: true, updatedAt: u.state.updatedAt, state: u.state, conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u), expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u), parte2: parte2Api.publicParte2(u), content: contentApi.publicContent(u), experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u) });
+    return sendJson(req, res, 200, { ok: true, updatedAt: u.state.updatedAt, state: u.state, conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u), expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u), parte2: parte2Api.publicParte2(u), content: contentApi.publicContent(u), experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u), files: filesApi.publicFiles(u), integrations: integrationsApi.publicIntegrations(u) });
   }
 
   /* pareamento site <-> Android */
@@ -1163,7 +1178,7 @@ async function api(req, res, url) {
       memory: publicMemory(u), studies: studiesApi.publicStudies(u),
       expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u),
       parte2: parte2Api.publicParte2(u), content: contentApi.publicContent(u),
-      experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u), serverTime: Date.now(),
+      experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u), files: filesApi.publicFiles(u), integrations: integrationsApi.publicIntegrations(u), serverTime: Date.now(),
     });
   }
   if (route === '/api/sync' && req.method === 'PUT') {
@@ -1416,6 +1431,31 @@ async function api(req, res, url) {
   /* Expansão Parte 2: modos de aula, Aprender Fazendo e trilhas */
   if (route.startsWith('/api/parte2')) {
     return parte2Api.handle(req, res, url, authUser(req), { sendJson, readBody, rateLimited });
+  }
+
+  /* Central de Arquivos (21): pastas, versões, lixeira, ZIP seguro, AXIA autorizada */
+  if (route.startsWith('/api/files')) {
+    return filesApi.handle(req, res, url, authUser(req), { sendJson, readBody, rateLimited,
+      onAnalyzeCreate: (u, draft) => {
+        if (!draft) return null;
+        if (draft.kind === 'material') {
+          const m = studiesApi.createMaterial(u, draft.material || {});
+          return 'material de estudo em Meus Estudos (' + (m.title || 'sem título') + ')';
+        }
+        if (draft.kind === 'curso') {
+          u.state = u.state || emptyState();
+          if (!Array.isArray(u.state.createdCourses)) u.state.createdCourses = [];
+          u.state.createdCourses.push(draft.course);
+          u.state.updatedAt = Date.now(); saveDb();
+          return 'curso personalizado na sua biblioteca (' + ((draft.course && draft.course.title) || 'sem título') + ')';
+        }
+        return null;
+      } });
+  }
+
+  /* Conexões (22): levantamento técnico, pesquisa real, GitHub público, metadados Google */
+  if (route.startsWith('/api/integrations')) {
+    return integrationsApi.handle(req, res, url, authUser(req), { sendJson, readBody, rateLimited });
   }
 
   /* Meus Estudos / Modo Imersão: CRUD, materiais, planejamento, AXIA acadêmica */

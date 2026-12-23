@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node test/smoke.js && node test/dom-estudos.js && node test/expansion.js && node test/parte2.js && node test/dom-parte2.js && node test/dom-modalidades.js && node test/content.js && node test/imagens.js && node test/session.js && node test/experience.js && node test/dom-experiencia.js"
+    "test": "node test/smoke.js && node test/dom-estudos.js && node test/expansion.js && node test/parte2.js && node test/dom-parte2.js && node test/dom-modalidades.js && node test/content.js && node test/imagens.js && node test/session.js && node test/experience.js && node test/dom-experiencia.js && node test/files.js && node test/integrations.js"
   },
   "version": "1.0.0"
 }

@@ -796,3 +796,45 @@ Central de Integrações com levantamento técnico (22), offline/biblioteca
 local e motor local, certificados verificáveis, portfólio, conquistas,
 comunidade e Estúdio de Cursos, na ordem combinada. Android só uma vez no
 final, compatibilidade preservada.
+
+## Central de Arquivos (21) e Conexões (22)
+
+**Central de Arquivos** (`src/files.js`, `public/arquivos.js`, schema v8
+aditivo): arquivos pessoais com ou sem curso — pastas/subpastas,
+upload/download, seleção múltipla, busca, renomear/mover, categorias,
+favoritos, etiquetas, histórico de versões, lixeira/recuperar/apagar de
+vez, prévia (imagem/PDF/texto/áudio/vídeo), espaço usado e offline neste
+aparelho (IndexedDB, sem sincronizar sozinho). Formatos: ZIP/RAR/7Z, PDF,
+documentos, planilhas, apresentações, imagens, áudio, vídeo, EPUB/MOBI,
+código e projetos. ZIP (e Office/EPUB) é explorado com segurança —
+listagem e prévia de texto com limites anti zip-bomb e anti traversal,
+**sem executar nada**; RAR/7Z ficam guardados pra baixar, com limitação
+declarada (sem biblioteca no servidor). Escolha de armazenamento:
+plataforma (limites honestos do Render free: `FILES_MAX_FILE_MB` padrão
+10 MB/arquivo, `FILES_USER_QUOTA_MB` padrão 60 MB/conta, disco efêmero
+pode sumir em reinício/deploy), só neste aparelho, ou link externo
+(Drive/Dropbox da própria pessoa — armazenamento do usuário primeiro).
+Privado por padrão: outro usuário recebe 404. Com autorização expressa,
+a AXIA analisa estrutura/texto extraível e gera material de estudo
+(Meus Estudos) ou curso personalizado; sem chave/modelo, a análise é
+estrutural local marcada como fallback, sem fingir IA.
+
+**Conexões** (`src/integrations.js`, `public/conexoes.js`): levantamento
+técnico dos 21 serviços pedidos (Drive, OneDrive, Dropbox, GitHub,
+NotebookLM/Gemini Notebook, Scholar, Books, Wikipédia, OpenAlex, SciELO,
+YouTube, Docs, Sheets, Slides, Canva, Notion, Colab, Agenda, Tasks,
+Classroom, Moodle) separando completa gratuita, configuração de API,
+aprovação externa, custo, só importação/exportação/link e inviável —
+botão/redirecionamento nunca é apresentado como integração. Reais agora:
+pesquisa server-side em Wikipédia/OpenAlex/Google Books (Scholar/SciELO/
+YouTube como link de busca rotulado), importação de repositório público
+do GitHub e Google Drive/Docs/Sheets/Slides/Agenda/Tasks por OAuth
+oficial no navegador com permissão mínima (`drive.file`,
+`calendar.events`, `tasks`): o token fica só na memória da aba, o
+servidor guarda só metadado da conexão, desconectar revoga no Google.
+Pré-requisito honesto: ativar as APIs correspondentes no projeto do
+Google Cloud; se não estiverem ativas, a tela diz exatamente isso.
+NotebookLM (API em preview, contas pessoais), OneDrive, Dropbox, Canva,
+Notion, Classroom e Moodle ficam planejados com requisitos listados;
+Colab e Scholar são link/importação. A AXIA só usa recurso conectado e
+autorizado.

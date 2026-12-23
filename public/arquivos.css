@@ -1,0 +1,35 @@
+/* Central de Arquivos + Conexões — mobile primeiro, identidade existente. */
+.arq-topo{display:grid;gap:14px}
+.arq-uso{border:1px solid var(--linha,#e7dfd0);border-radius:16px;padding:14px;background:var(--superficie,#fff)}
+.arq-uso small{display:block;opacity:.75;margin-top:6px;line-height:1.45}
+.arq-barra{height:10px;border-radius:99px;background:rgba(128,118,140,.18);overflow:hidden;margin-top:8px}
+.arq-barra i{display:block;height:100%;background:linear-gradient(90deg,var(--acento,#e4572e),var(--violeta,#6c4bd8));border-radius:99px}
+.arq-enviar label.btn{cursor:pointer}
+.arq-busca{display:flex;gap:8px;flex-wrap:wrap}
+.arq-busca input[type=search],.arq-busca input[type=url]{flex:1 1 220px;min-height:44px}
+.arq-busca select{min-height:44px}
+.arq-filtros .btn,.arq-bulk .btn{min-height:44px}
+.arq-pastas{display:flex;gap:8px;flex-wrap:wrap}
+.arq-pastas .selo{cursor:pointer;min-height:36px;border:1px solid var(--linha,#e7dfd0);background:transparent;color:inherit}
+.arq-pastas .selo.ativo{background:var(--acento,#e4572e);color:#fff;border-color:transparent}
+.arq-grade{align-items:start}
+.arq-item{display:flex;gap:10px}
+.arq-sel{padding-top:4px}
+.arq-sel input{width:22px;height:22px}
+.arq-corpo{flex:1;min-width:0}
+.arq-corpo h3{overflow-wrap:anywhere}
+.arq-tags .selo{cursor:pointer;border:1px solid var(--linha,#e7dfd0);background:transparent;color:inherit}
+.arq-acoes .btn{min-height:44px}
+.arq-entradas{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px;max-height:50dvh;overflow:auto}
+.arq-entradas li{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--linha,#e7dfd0);border-radius:12px;padding:8px 10px}
+.arq-entradas li span{overflow-wrap:anywhere;flex:1}
+.arq-previa-img{max-width:100%;border-radius:14px}
+.arq-previa-frame{width:100%;height:60dvh;border:1px solid var(--linha,#e7dfd0);border-radius:14px}
+.arq-previa-texto{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55dvh;overflow:auto;border:1px solid var(--linha,#e7dfd0);border-radius:14px;padding:12px;font-size:.9rem;line-height:1.5}
+.arq-analise{line-height:1.6;max-height:55dvh;overflow:auto}
+.arq-check{display:flex;gap:8px;align-items:center}
+.arq-check input{width:22px;height:22px}
+.cx-item details{margin:8px 0}
+.cx-item summary{cursor:pointer;min-height:36px}
+@media (max-width:640px){.arq-busca>*{flex:1 1 100%}.arq-acoes .btn{flex:1 1 auto}}
+@media (prefers-reduced-motion:reduce){.arq-barra i{transition:none}}
