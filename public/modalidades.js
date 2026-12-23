@@ -563,6 +563,7 @@
   function mdIlustradasCursoHtml(curso) {
     if (!window.AXJ_ILUSTRADAS) return '';
     return window.AXJ_ILUSTRADAS.opcoes({
+      contexto: 'curso',
       titulo: curso.title,
       texto: [curso.area, curso.desc, lista(curso.objectives).join('. ')].filter(Boolean).join(' '),
       labels: lista(curso.objectives).map(o => corta(o, 26)),
@@ -576,6 +577,7 @@
         ? aula.diagram.nodes.map(n => [n.label, n.detail].filter(Boolean).join(' — '))
         : lista(aula.sections).map(s => [s.heading, corta(String(s.body || '').replace(/\s+/g, ' '), 140)].filter(Boolean).join(' — '));
     return window.AXJ_ILUSTRADAS.opcoes({
+      contexto: 'aula',
       titulo: aula.title,
       texto: [curso && curso.title, aula.title, lista(aula.objectives).join('. '),
         lista(aula.sections).map(s => s.heading).join(' ')].filter(Boolean).join(' '),
@@ -641,6 +643,8 @@
         }
         return '<fieldset class="md-exercicio"><legend><strong>' + (i + 1) + '.</strong> ' + esc(e.prompt) + '</legend>' + campo +
           (e.hint && !mdDados.sozinho[chave] ? '<details class="md-dica"><summary>Preciso de uma dica</summary><p>' + esc(e.hint) + '</p></details>' : '') +
+          /* Exemplo ilustrado do conceito do exercício (desenho de apoio, sem entregar a resposta) */
+          (!mdDados.sozinho[chave] && window.AXJ_VISUAL ? window.AXJ_VISUAL.botao({ contexto: 'exercicio', chave: 'ex-' + e.id, titulo: aula.title, texto: e.prompt }) : '') +
           (res ? '<p class="md-resultado ' + (res.correct ? 'certo' : 'revisar') + '" role="status">' + icone(res.correct ? 'check' : 'sincronizar') +
             ' ' + esc(res.feedback || (res.correct ? 'Isso aí — acertou.' : 'Ainda não. Revisa a parte da aula e tenta de novo.')) + '</p>' : '') +
           '</fieldset>';

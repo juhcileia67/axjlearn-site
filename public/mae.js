@@ -116,6 +116,7 @@
     const passos = [...passosEl.querySelectorAll('.passo-texto')].map(el => el.textContent.trim()).filter(Boolean);
     if (!passos.length) return;
     const html = '<div data-mae-ilustradas>' + window.AXJ_ILUSTRADAS.opcoes({
+      contexto: 'mae',
       titulo: titulo.trim(),
       texto: [area, titulo, passos.join('. ')].join(' '),
       passos,

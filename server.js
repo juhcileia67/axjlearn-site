@@ -16,13 +16,22 @@ const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || '').trim();
 /* AXIA real: provedor compatível com OpenAI (chat completions + visão).
    Só por variável de ambiente no painel do Render, nunca no código/chat. */
 const AXIA_API_KEY = String(process.env.AXIA_API_KEY || '').trim();
-const AXIA_MODEL = String(process.env.AXIA_MODEL || '').trim();
-const AXIA_BASE_URL = String(process.env.AXIA_BASE_URL || 'https://api.openai.com/v1').trim().replace(/\/$/, '');
+const AXIA_PROVIDER = String(process.env.AXIA_PROVIDER || '').trim().toLowerCase();
+const AXIA_BASE_URL_RAW = String(process.env.AXIA_BASE_URL || '').trim().replace(/\/$/, '');
+/* Preset Gemini gratuito (verificado em dez/2026 nas docs do Google):
+   endpoint OpenAI-compatível + Flash-Lite econômico no free tier.
+   Ativa com AXIA_PROVIDER=gemini ou base generativelanguage; a chave continua
+   só no painel do Render. Sem chave, health segue fallback-local honesto. */
+const AXIA_GEMINI = AXIA_PROVIDER === 'gemini' || /generativelanguage\.googleapis\.com/i.test(AXIA_BASE_URL_RAW);
+const AXIA_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
+const AXIA_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const AXIA_MODEL = String(process.env.AXIA_MODEL || (AXIA_GEMINI ? AXIA_GEMINI_MODEL : '')).trim();
+const AXIA_BASE_URL = AXIA_BASE_URL_RAW || (AXIA_GEMINI ? AXIA_GEMINI_BASE_URL : 'https://api.openai.com/v1');
 const AXIA_TIMEOUT_MS = Math.min(120000, Math.max(1000, Number(process.env.AXIA_TIMEOUT_MS) || 30000));
 const AXIA_RATE_LIMIT = Math.min(1000, Math.max(1, Number(process.env.AXIA_RATE_LIMIT_PER_10MIN) || 60));
 const DATABASE_URL_CONFIGURED = Boolean(String(process.env.DATABASE_URL || '').trim());
-const SCHEMA_VERSION = 9;
-const ASSET_VERSION = '20261223-22';
+const SCHEMA_VERSION = 10;
+const ASSET_VERSION = '20261223-23';
 const { createStudies } = require('./src/studies');
 const { createExpansion } = require('./src/expansion');
 const { createParte2 } = require('./src/parte2');
@@ -30,6 +39,7 @@ const { createExperience } = require('./src/experience');
 const { createFiles } = require('./src/files');
 const { createIntegrations } = require('./src/integrations');
 const { createRecords } = require('./src/records');
+const { createSocial } = require('./src/social');
 const { createContentApi } = require('./src/content');
 const { generatedMetaErrors, hasExample } = require('./src/content/anti-meta');
 /* Meus Estudos (Modo Imersão): módulo próprio; dependências por função para
@@ -76,6 +86,12 @@ const recordsApi = createRecords({
   secret: SESSION_SECRET, axiaConfigured, assetVersion: ASSET_VERSION,
   users: () => db.users,
 });
+/* Expansão social/criação (v10): comunidade, Estúdio, professores,
+   laboratório, objetivos, conhecimento prévio e conversa→aprendizagem. */
+const socialApi = createSocial({
+  clean: (...a) => clean(...a), saveDb: () => saveDb(), contentApi,
+  users: () => db.users, db: () => db,
+});
 const emptyState = () => ({ profile: {}, preferences: {}, progress: {}, saved: [], notes: [], materials: [], createdCourses: [], projects: [], achievements: [], communityPosts: [], conversations: [], assessments: {}, certificates: [], updatedAt: null });
 
 /* ---------- banco em arquivo JSON: migração + escrita atômica + backup ----------
@@ -88,13 +104,14 @@ const emptyState = () => ({ profile: {}, preferences: {}, progress: {}, saved: [
    Schema v7: + experience (boas-vindas/início/memória educacional/curiosidades).
    Schema v8: + files (Central de Arquivos) e integrations (metadados de Conexões, sem token).
    Schema v9: + records (certificados verificáveis/portfólio/conquistas/relatório/offline/motores).
+   Schema v10: + social global/per conta (comunidade/estúdio/professores/lab/objetivos/prévio/conversa).
    A migração só
    ACRESCENTA o que falta e preserva contas/campos desconhecidos: nada some.
    Caminho definitivo (documentado no README): PostgreSQL via DATABASE_URL;
    enquanto ela não existir, o JSON atômico abaixo é a fonte da verdade e o
    plano free continua funcionando. DATABASE_URL sozinha ainda NÃO troca o
    banco (health avisa), para nunca fingir persistência que não existe. */
-let db = { schemaVersion: SCHEMA_VERSION, users: [], sessions: [], pairingCodes: [], devices: [] };
+let db = { schemaVersion: SCHEMA_VERSION, users: [], sessions: [], pairingCodes: [], devices: [], social: socialApi.emptyGlobalSocial() };
 function migrateDb(raw) {
   const out = raw && typeof raw === 'object' ? raw : {};
   for (const k of ['users', 'sessions', 'pairingCodes', 'devices', 'revokedSessions']) if (!Array.isArray(out[k])) out[k] = [];
@@ -115,7 +132,9 @@ function migrateDb(raw) {
     filesApi.ensureFiles(u); // v8: Central de Arquivos
     integrationsApi.ensureIntegrations(u); // v8: metadados de conexões (nunca token)
     recordsApi.ensureRecords(u); // v9: registros de aprendizagem
+    socialApi.ensureSocial(u); // v10: dados sociais pessoais
   }
+  socialApi.ensureGlobal(out); // v10: comunidade/cursos/turmas globais
   out.schemaVersion = SCHEMA_VERSION;
   return out;
 }
@@ -636,16 +655,20 @@ function axiaLimitation() {
   if (!missing.length) return null;
   return 'A AXIA real ainda não está ligada neste servidor: falta cadastrar ' +
     missing.join(' e ') + ' no painel do Render (Environment). ' +
+    (AXIA_GEMINI ? 'Preset Gemini gratuito ativo: modelo ' + AXIA_MODEL + ' e base oficial do Google já estão prontos; falta só a chave gratuita do Google AI Studio. ' : '') +
     'Enquanto isso, esta é uma resposta local limitada, sem inteligência artificial.';
 }
 function axiaStatus() {
   const configured = axiaConfigured();
   return {
     configured,
-    provider: configured ? 'axia' : 'fallback-local',
+    provider: configured ? (AXIA_GEMINI ? 'gemini' : 'axia') : 'fallback-local',
+    preset: AXIA_GEMINI ? 'gemini-gratuito' : null,
     missing: axiaMissing(),
-    model: configured ? AXIA_MODEL : null,
-    baseUrlConfigured: Boolean(process.env.AXIA_BASE_URL),
+    model: AXIA_MODEL || null,
+    baseUrlConfigured: Boolean(process.env.AXIA_BASE_URL) || AXIA_GEMINI,
+    baseUrl: AXIA_GEMINI ? AXIA_BASE_URL : undefined,
+    freeTierNote: AXIA_GEMINI ? 'Gemini Flash-Lite no free tier do Google AI Studio, com limites por projeto; sem chave cadastrada, a AXIA não está ligada.' : undefined,
     vision: configured,
     stream: configured,
     ...(configured ? {} : { limitation: axiaLimitation() }),
@@ -1049,6 +1072,8 @@ async function api(req, res, url) {
     arquivos: { area: 'Central de Arquivos e Materiais Pessoais', limits: filesApi.publicLimits() },
     conexoes: { area: 'Conexões: levantamento técnico e integrações reais (Google no navegador, pesquisa, GitHub público)' },
     registros: { area: 'Certificados verificáveis (código/QR/página pública/PDF), portfólio privado, conquistas sem ranking, relatório de evolução, biblioteca offline e motores da AXIA', limits: recordsApi.LIMITS },
+    social: { area: 'Comunidade com moderação/denúncia/bloqueio, Estúdio de Cursos gratuito, professores, laboratório, objetivos reais, conhecimento prévio e conversa virando aprendizagem', limits: socialApi.LIMITS },
+    visual: { area: 'AXJ Visual: Axi em SVG modular, compositor de cenas validado e explicações ilustradas contextuais' },
     persistence: {
       type: 'json-file', schemaVersion: SCHEMA_VERSION, atomicWrite: true, backup: true,
       databaseUrlConfigured: DATABASE_URL_CONFIGURED,
@@ -1064,7 +1089,7 @@ async function api(req, res, url) {
     const name = clean(b.name, 80), email = clean(b.email, 160).toLowerCase(), password = String(b.password || '');
     if (!name || !emailOk(email) || password.length < 8) return sendJson(req, res, 400, { erro: 'Confere nome, e-mail e senha (mínimo 8 caracteres).' });
     if (db.users.some(u => u.email === email)) return sendJson(req, res, 409, { erro: 'Esse e-mail já tem conta. Tenta entrar.' });
-    const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent(), experience: experienceApi.emptyExperience(), files: filesApi.emptyFiles(), integrations: integrationsApi.emptyIntegrations(), records: recordsApi.emptyRecords() };
+    const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent(), experience: experienceApi.emptyExperience(), files: filesApi.emptyFiles(), integrations: integrationsApi.emptyIntegrations(), records: recordsApi.emptyRecords(), social: socialApi.emptySocial() };
     db.users.push(user);
     const t = startSession(user);
     persistNow();
@@ -1102,7 +1127,7 @@ async function api(req, res, url) {
         user.googleSub = perfil.sub;
         if (!user.name && perfil.name) user.name = perfil.name;
       } else {
-        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent(), experience: experienceApi.emptyExperience(), files: filesApi.emptyFiles(), integrations: integrationsApi.emptyIntegrations(), records: recordsApi.emptyRecords() };
+        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent(), experience: experienceApi.emptyExperience(), files: filesApi.emptyFiles(), integrations: integrationsApi.emptyIntegrations(), records: recordsApi.emptyRecords(), social: socialApi.emptySocial() };
         db.users.push(user);
       }
     }
@@ -1133,7 +1158,7 @@ async function api(req, res, url) {
   /* estado do aluno (site e Android, mesma conta) */
   if (route === '/api/state' && req.method === 'GET') {
     const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
-    return sendJson(req, res, 200, { state: u.state || emptyState(), conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u), expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u), parte2: parte2Api.publicParte2(u), content: contentApi.publicContent(u), experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u), files: filesApi.publicFiles(u), integrations: integrationsApi.publicIntegrations(u), records: recordsApi.publicRecords(u) });
+    return sendJson(req, res, 200, { state: u.state || emptyState(), conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u), expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u), parte2: parte2Api.publicParte2(u), content: contentApi.publicContent(u), experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u), files: filesApi.publicFiles(u), integrations: integrationsApi.publicIntegrations(u), records: recordsApi.publicRecords(u), social: socialApi.publicSocial(u) });
   }
   if (route === '/api/state' && req.method === 'PUT') {
     const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
@@ -1148,7 +1173,7 @@ async function api(req, res, url) {
     if (b.content) contentApi.mergeContent(u, b.content); // só campos do aluno; domínio/certificado são do servidor
     if (b.experience) { try { experienceApi.mergeExperience(u, b.experience); } catch (e) { return sendJson(req, res, e.status || 400, { ok: false, erro: e.message }); } }
     saveDb();
-    return sendJson(req, res, 200, { ok: true, updatedAt: u.state.updatedAt, state: u.state, conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u), expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u), parte2: parte2Api.publicParte2(u), content: contentApi.publicContent(u), experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u), files: filesApi.publicFiles(u), integrations: integrationsApi.publicIntegrations(u), records: recordsApi.publicRecords(u) });
+    return sendJson(req, res, 200, { ok: true, updatedAt: u.state.updatedAt, state: u.state, conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u), expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u), parte2: parte2Api.publicParte2(u), content: contentApi.publicContent(u), experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u), files: filesApi.publicFiles(u), integrations: integrationsApi.publicIntegrations(u), records: recordsApi.publicRecords(u), social: socialApi.publicSocial(u) });
   }
 
   /* pareamento site <-> Android */
@@ -1189,7 +1214,7 @@ async function api(req, res, url) {
       memory: publicMemory(u), studies: studiesApi.publicStudies(u),
       expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u),
       parte2: parte2Api.publicParte2(u), content: contentApi.publicContent(u),
-      experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u), files: filesApi.publicFiles(u), integrations: integrationsApi.publicIntegrations(u), records: recordsApi.publicRecords(u), serverTime: Date.now(),
+      experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u), files: filesApi.publicFiles(u), integrations: integrationsApi.publicIntegrations(u), records: recordsApi.publicRecords(u), social: socialApi.publicSocial(u), serverTime: Date.now(),
     });
   }
   if (route === '/api/sync' && req.method === 'PUT') {
@@ -1211,6 +1236,7 @@ async function api(req, res, url) {
     if (b.content) contentApi.mergeContent(u, b.content);
     if (b.experience) { try { experienceApi.mergeExperience(u, b.experience); } catch (e) { return sendJson(req, res, e.status || 400, { ok: false, erro: e.message }); } }
     if (b.records) { try { recordsApi.mergeRecords(u, b.records); } catch (e) { return sendJson(req, res, e.status || 400, { ok: false, erro: e.message }); } }
+    if (b.social) { try { socialApi.mergeSocial(u, b.social); } catch (e) { return sendJson(req, res, e.status || 400, { ok: false, erro: e.message }); } }
     saveDb();
     return sendJson(req, res, 200, {
       ok: true, updatedAt: u.state ? u.state.updatedAt : Date.now(), state: u.state,
@@ -1219,7 +1245,7 @@ async function api(req, res, url) {
       expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u),
       parte2: parte2Api.publicParte2(u), content: contentApi.publicContent(u),
       experience: experienceApi.publicExperience(u), derivedExperience: experienceApi.derived(u),
-      records: recordsApi.publicRecords(u), serverTime: Date.now(),
+      records: recordsApi.publicRecords(u), social: socialApi.publicSocial(u), serverTime: Date.now(),
     });
   }
 
@@ -1477,6 +1503,12 @@ async function api(req, res, url) {
       route.startsWith('/api/certificates/verify') || route.startsWith('/api/portfolio/public') ||
       route.startsWith('/verificar/') || route.startsWith('/portfolio/')) {
     return recordsApi.handle(req, res, url, authUser(req), { sendJson, readBody, rateLimited });
+  }
+
+  /* Social/criação: comunidade, Estúdio, professores, laboratório,
+     objetivos, conhecimento prévio e conversa que vira aprendizagem. */
+  if (route.startsWith('/api/social')) {
+    return socialApi.handle(req, res, url, authUser(req), { sendJson, readBody, rateLimited });
   }
 
   /* Meus Estudos / Modo Imersão: CRUD, materiais, planejamento, AXIA acadêmica */

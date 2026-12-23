@@ -552,6 +552,7 @@
       /* Explicações ilustradas contextuais dentro da aula/disciplina.
          No guia Mãe, quem coloca a barra é o mae.js (sem duplicar). */
       (ctx.kind !== 'guia' && window.AXJ_ILUSTRADAS ? window.AXJ_ILUSTRADAS.opcoes({
+        contexto: 'aula',
         titulo: ctx.title,
         texto: [ctx.courseTitle, ctx.title, ctx.blocks.map(b => b.heading + '. ' + b.text).join(' ').slice(0, 1500)].filter(Boolean).join(' '),
         labels: ctx.blocks.map(b => b.heading),

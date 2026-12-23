@@ -63,18 +63,35 @@ e os guias concluídos sincronizam entre os dois depois do pareamento por códig
 | `NODE_ENV` | Modo produção (cookie seguro) | `production` (já vem no render.yaml) |
 | `SESSION_SECRET` | Protege as sessões de login | O Blueprint gera sozinho; se criar na mão, inventa um texto longo e secreto |
 | `GOOGLE_CLIENT_ID` | Liga o “Entrar com Google” | ID público do cliente OAuth tipo **Web** criado no Google Cloud (não é segredo; nunca colocar o *client secret* aqui) |
+| `AXIA_PROVIDER` | Preset da AXIA | `gemini` para a opção gratuita recomendada |
 | `AXIA_API_KEY` | Chave do provedor de IA da AXIA | Colar direto no painel do Render, **nunca no chat nem no código** |
-| `AXIA_MODEL` | Nome do modelo de IA escolhido | Ex.: o modelo que ela contratar/ativar no provedor |
-| `AXIA_BASE_URL` | Endereço do provedor (opcional) | Só se não for o padrão compatível com OpenAI (`https://api.openai.com/v1`); pode deixar vazio |
+| `AXIA_MODEL` | Nome do modelo de IA escolhido | Com Gemini, pode deixar vazio: entra `gemini-3.5-flash-lite` |
+| `AXIA_BASE_URL` | Endereço do provedor (opcional) | Com Gemini, pode deixar vazio: entra a base oficial OpenAI-compatível do Google |
 | `AXIA_TIMEOUT_MS` | Timeout da chamada ao provedor (opcional) | Padrão `30000` |
 | `AXIA_RATE_LIMIT_PER_10MIN` | Limite de chamadas da AXIA por conta/IP em 10 min (opcional) | Padrão `60` |
 | `STUDIES_MAX_FILE_MB` | Limite por arquivo de material em Meus Estudos (opcional) | Padrão `10` |
 | `STUDIES_USER_QUOTA_MB` | Cota de arquivos por conta em Meus Estudos (opcional) | Padrão `60` |
 | `DATABASE_URL` | PostgreSQL futuro (persistência definitiva) | Ainda não ativa a troca do banco sozinha — ver seção Persistência |
 
-Sem `AXIA_API_KEY` + `AXIA_MODEL`, o site abre e funciona inteiro e a AXIA
-responde em `fallback-local` honesto, dizendo exatamente qual variável falta
+Sem chave, o site abre e funciona inteiro e a AXIA responde em
+`fallback-local` honesto, dizendo exatamente qual variável falta
 (ver Contrato da API). Nada é fingido.
+
+### Ligar a AXIA de graça com Gemini (passo a passo simples)
+
+1. Entra em **aistudio.google.com/apikey** com tua conta Google.
+2. Toca em **Create API key** (criar chave). No free tier não precisa cartão.
+3. Copia a chave, mas **não manda no chat**.
+4. No **Render → serviço axjlearn → Environment**, cadastra:
+   - `AXIA_PROVIDER` = `gemini`
+   - `AXIA_API_KEY` = cola a chave direto lá
+5. Salva e espera o Render republicar. Modelo econômico
+   `gemini-3.5-flash-lite` e endereço oficial do Google entram sozinhos.
+6. Confere em `/api/health`: `axia.configured:true` e
+   `axia.provider:"gemini"`. Se estiver `fallback-local`, ainda não ligou.
+
+O free tier tem limites por projeto e as regras podem mudar; confere os
+limites atuais no AI Studio. Não envie dados sensíveis pela camada gratuita.
 
 
 ## Entrar com Google (site e aplicativo)
@@ -864,3 +881,19 @@ sincronização opcional e modelo local preferido — o motor local continua
 sendo parte própria da atualização final do Android (download opcional
 separado do APK, teste no aparelho); no site ele aparece como ainda não
 instalado, sem simular IA offline.
+
+
+## Expansão social, criação e AXJ Visual (schema v10)
+
+Comunidade multiusuário real com grupos públicos/só-membros, posts,
+comentários, denúncia, bloqueio e moderação; Estúdio de Criação de Cursos
+gratuito com revisão editorial automática transparente, licença e
+referências obrigatórias e anti-meta; turmas de professor/aluno; laboratório
+por área com evidência pessoal; objetivos reais; diagnóstico de conhecimento
+prévio com aproveitamento sem certificado automático; conversa virando
+aprendizagem com sugestão discreta desligável. Sem ranking e sem pagamento.
+
+AXJ Visual: Axi em SVG modular reutilizável (não imagem estática), biblioteca
+de expressões/poses/objetos/educacionais/cenários, compositor JSON validado
+sem código arbitrário e player “Ver exemplo ilustrado” contextual em cursos,
+chat/bolha, Mãe como faz, estudos, exercícios e laboratório.

@@ -2,12 +2,12 @@
 /* AXJLearn — service worker: casca do app e conteúdos já abertos ficam
    disponíveis offline. Nunca guarda resposta de login nem dado pessoal de
    API privada; só arquivos do site e leitura de conteúdo do catálogo. */
-const CACHE = 'axjlearn-shell-20261223-22';
+const CACHE = 'axjlearn-shell-20261223-23';
 const SHELL = [
   '/', '/styles.css', '/app.js', '/catalog.js', '/imagens.js', '/mae.js',
   '/estudos.js', '/expansao.js', '/parte2.js', '/modalidades.js', '/fontes.js',
-  '/experiencia.js', '/arquivos.js', '/conexoes.js', '/registros.js', '/offline.js',
-  '/registros.css', '/mae.css', '/imagens.css', '/experiencia.css', '/arquivos.css',
+  '/experiencia.js', '/arquivos.js', '/conexoes.js', '/registros.js', '/offline.js', '/axj-visual.js', '/expansao2.js',
+  '/registros.css', '/mae.css', '/imagens.css', '/experiencia.css', '/arquivos.css', '/axj-visual.css', '/expansao2.css',
   '/assets/logo-axjlearn.jpg', '/manifest.webmanifest',
 ];
 self.addEventListener('install', event => {

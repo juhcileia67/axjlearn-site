@@ -425,6 +425,7 @@ const ilustradasMsgHtml = m => {
   const primeiraFrase = m.content.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/)[0] || 'esta explicação';
   let hash = 0; for (let i = 0; i < m.content.length; i++) hash = (hash * 31 + m.content.charCodeAt(i)) >>> 0;
   return window.AXJ_ILUSTRADAS.opcoes({
+    contexto: 'chat-axia',
     chave: 'msg-' + hash.toString(36),
     titulo: primeiraFrase.length > 64 ? primeiraFrase.slice(0, 63).trim() + '…' : primeiraFrase,
     texto: m.content,
@@ -1020,6 +1021,7 @@ const views = {
            <p>Abre a conversa aqui embaixo ou chama a bolha da AXIA, que fica com você nesta tela.</p>`}
     </div>
     ${window.AXJ_ILUSTRADAS ? window.AXJ_ILUSTRADAS.opcoes({
+      contexto: 'aula',
       titulo: aula.titulo,
       texto: [c.title, modulo.titulo, aula.titulo, aula.conteudo || ''].join(' '),
       passos: aula.conteudo ? window.AXJ_ILUSTRADAS.extrairPassos(aula.conteudo) : [],
@@ -1313,7 +1315,7 @@ function render() {
   document.body.classList.toggle('sem-menu', !user);
   document.body.classList.toggle('logado', !!user);
   document.body.classList.toggle('deslogado', !user);
-  $$('#menuInferior button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view || (b.dataset.nav === 'mais' && ['espaco', 'biblioteca', 'certificados', 'comunidade', 'conectar', 'configuracoes', 'vida', 'arquivos', 'conexoes', 'fontes'].includes(view))));
+  $$('#menuInferior button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view || (b.dataset.nav === 'mais' && ['espaco', 'biblioteca', 'certificados', 'comunidade', 'estudio', 'laboratorio', 'objetivos', 'nivel', 'professor', 'conectar', 'configuracoes', 'vida', 'arquivos', 'conexoes', 'fontes'].includes(view))));
   $$('#topoLinks button').forEach(b => b.classList.toggle('ativo', b.dataset.nav === view));
   if (view === 'curso' || view === 'aula') { const c = qualquerCurso(String(param || '').split('|')[0]); if (c) contextoAtual = contextoCurso(c, view === 'aula' ? 'aula atual' : ''); }
   else if (view === 'guia') { const g = C.guides.find(x => x.id === param); if (g) contextoAtual = { modo: 'guia', tela: 'guia', guia: g.title }; }

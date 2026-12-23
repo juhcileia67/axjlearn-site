@@ -380,6 +380,7 @@
   /* SVG combinado: cenário + personagem + cena do tema + objeto + seta + conceitos. */
   function svgCombinado(ctx) {
     ctx = ctx || {};
+    if (window.AXJ_VISUAL) return window.AXJ_VISUAL.comporCena(window.AXJ_VISUAL.selecionar(ctx), 0, { alt: ctx.alt });
     const titulo = ctx.titulo || 'este assunto';
     const labels = (ctx.labels || []).filter(Boolean).slice(0, 3);
     const det = detectar([titulo, ctx.texto || '', labels.join(' ')].join(' '), labels.length ? labels : [titulo]);
@@ -406,6 +407,13 @@
 
   function combinar(ctx) {
     ctx = ctx || {};
+    if (window.AXJ_VISUAL) {
+      const cena = window.AXJ_VISUAL.selecionar(ctx);
+      const legendaV = ctx.legenda || ('Observe o desenho do Axi e ligue cada parte ao que foi explicado sobre ' + (ctx.titulo || 'este assunto') + '.');
+      return `<figure class="axj-imagem axj-ilustrada" data-axj-ilustrada-figura data-tipo="${esc(ctx.tipo || 'desenhos')}">` +
+        `<div class="axj-imagem-corpo">${window.AXJ_VISUAL.comporCena(cena, 0)}` +
+        `<figcaption>${esc(legendaV)}<br><small>Desenho próprio do AXJLearn com o Axi, combinada para este assunto (SVG leve, não é foto).</small></figcaption></div></figure>`;
+    }
     const titulo = ctx.titulo || 'este assunto';
     const legenda = ctx.legenda || ('Observe o desenho e ligue cada parte ao que foi explicado sobre ' + titulo + '.');
     return `<figure class="axj-imagem axj-ilustrada" data-axj-ilustrada-figura data-tipo="${esc(ctx.tipo || 'desenhos')}">` +
@@ -426,6 +434,10 @@
   /* Sequência de desenhos: um quadro por etapa real do conteúdo. */
   function sequencia(passos, ctx) {
     ctx = ctx || {};
+    if (window.AXJ_VISUAL) {
+      const listaV = (passos || []).map(normPasso).filter(Boolean);
+      return window.AXJ_VISUAL.botao({ ...ctx, passos: listaV.length ? listaV : ctx.passos });
+    }
     let lista = (passos || []).map(normPasso).map(s => String(s || '').trim()).filter(Boolean);
     if (lista.length < 2) lista = extrairPassos(ctx.texto || '');
     if (!lista.length) lista = [ctx.titulo || 'Comece pelo primeiro passo do conteúdo.'];
@@ -457,6 +469,8 @@
   const contextosIlustrados = new Map();
   function opcoes(ctx, quais) {
     ctx = ctx || {};
+    /* AXJ Visual oficial: barra + player do Axi por etapas (mesma API). */
+    if (window.AXJ_VISUAL) return window.AXJ_VISUAL.opcoes(ctx, quais);
     /* ctx.chave estável (ex.: mensagem da AXIA) evita vazar registro a cada re-render */
     const id = ctx.chave ? 'axj-ilu-' + String(ctx.chave).replace(/[^\w-]/g, '') : 'axj-ilu-' + (++seq);
     contextosIlustrados.set(id, ctx);

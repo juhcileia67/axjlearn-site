@@ -437,6 +437,7 @@ function artefatoHtml(a) {
     ${(c.links || []).length ? `<div class="acoes">${c.links.map(l =>
       `<a class="btn secundario" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ${icone('seta')}</a>`).join('')}</div>` : ''}
     ${window.AXJ_ILUSTRADAS ? window.AXJ_ILUSTRADAS.opcoes({
+      contexto: 'estudos',
       titulo: a.title,
       texto: [a.kind, a.title, c.text || '', (c.items || []).join('. ')].join(' '),
       labels: (c.nodes || []).map(n => n.label).filter(Boolean),
@@ -613,6 +614,7 @@ function estudosMateriais() {
       ${m.limitation ? `<div class="aviso info">${esc(m.limitation)}</div>` : ''}
       ${m.extractedText ? `<details class="estudos-texto"><summary>Texto guardado (${m.extractedText.length} caracteres)</summary><p>${esc(m.extractedText.slice(0, 4000))}</p></details>` : ''}
       ${window.AXJ_ILUSTRADAS ? window.AXJ_ILUSTRADAS.opcoes({
+        contexto: 'estudos-material',
         titulo: m.title,
         texto: [nomeDisciplina(m.subjectId), m.title, m.description || '', (m.tags || []).join(' '), (m.extractedText || '').slice(0, 1200)].filter(Boolean).join(' '),
         labels: m.tags || [],
