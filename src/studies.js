@@ -1192,9 +1192,43 @@ function createStudies(deps) {
     return true;
   }
 
+  /* Reuso pela Parte 2 (anexos de projeto): mesmo upload/limites/extração
+     dos materiais de Meus Estudos, sem duplicar sistema de arquivos. */
+  function getMaterial(user, id) {
+    const s = ensureStudies(user);
+    const material = s.materials.find(m => m.id === clean(id, 80));
+    return material ? publicItem('materials', material) : null;
+  }
+  function createMaterial(user, input) {
+    const s = ensureStudies(user);
+    if (s.materials.length >= LIMITS.materials) {
+      const e = new Error('Limite de ' + LIMITS.materials + ' materiais nesta conta.');
+      e.status = 413; throw e;
+    }
+    const item = sanitizeItem('materials', input || {}, null);
+    if (!item) {
+      const e = new Error('Material inválido: título, arquivo, link ou texto é obrigatório.');
+      e.status = 400; throw e;
+    }
+    if (input && input.file) {
+      storeMaterialFile(user, s, item, input.file);
+    } else if (!item.storageState) {
+      item.storageState = item.url ? 'link' : item.extractedText ? 'texto' : 'metadados';
+      item.textState = item.extractedText ? 'extraido' : 'sem-texto';
+      if (!item.extractedText && !item.url) {
+        item.limitation = item.limitation || 'Só metadados guardados: sem arquivo, link ou texto, a AXIA não tem o conteúdo pra interpretar.';
+      }
+    }
+    if (!item.title) item.title = item.originalName || 'Material sem título';
+    s.materials.push(item);
+    touch(user);
+    return publicItem('materials', item);
+  }
+
   return {
     COLLECTIONS, LIMITS, emptyStudies, ensureStudies, publicStudies, publicLimits,
     mergeStudies, dashboard, generatePlan, calculateGrades, sourceLinks, handle,
+    getMaterial, createMaterial,
   };
 }
 

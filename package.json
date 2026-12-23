@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node test/smoke.js && node test/dom-estudos.js && node test/expansion.js"
+    "test": "node test/smoke.js && node test/dom-estudos.js && node test/expansion.js && node test/parte2.js && node test/dom-parte2.js"
   },
   "version": "1.0.0"
 }

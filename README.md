@@ -135,7 +135,7 @@ site gera o código de pareamento e mostra **“Voltar pro aplicativo”**
 
 ```bash
 npm start        # abre em http://localhost:3000
-npm test         # suíte completa: provedor mock, fallback sem chave, sync/conversas/memória, certificado, Google, migração, Meus Estudos (CRUD/materiais/planejamento/AXIA) + DOM das abas
+npm test         # suíte completa: provedor mock, fallback sem chave, sync/conversas/memória, certificado, Google, migração, Meus Estudos, expansão Parte 1, Parte 2 (modos/projetos/trilhas) + DOM das abas
 ```
 
 Não precisa instalar nada além do Node 18+: o servidor não tem dependências.
@@ -145,6 +145,8 @@ Não precisa instalar nada além do Node 18+: o servidor não tem dependências.
 ```
 server.js            servidor + API (contas, Google, pareamento, sync, conversas, memória, AXIA multimodal)
 src/studies.js       Meus Estudos: CRUD, materiais/arquivos, planejamento, AXIA acadêmica
+src/expansion.js     Expansão Parte 1: diagnóstico, perfil inteligente, mapa, radar
+src/parte2.js        Expansão Parte 2: modos de aula, Aprender Fazendo, trilhas
 public/index.html    página do site
 public/styles.css    identidade visual
 public/app.js        telas e comportamento
@@ -364,9 +366,9 @@ Autenticação igual ao resto (cookie ou `Authorization: Bearer <token do
 aparelho>`), tudo por conta. Schema v4 acrescenta `expansion` por conta,
 migração aditiva sem tocar em contas/dados. Sem pagamento; certificado
 segue só demonstrando. Assunto é texto livre (exemplos nunca são lista
-fechada). As partes seguintes (certificados públicos, portfólio,
-comunidade, estúdio, biblioteca, trilhas, projetos) **não** fazem parte
-desta entrega.
+fechada). Modos de aula, projetos (Aprender Fazendo) e trilhas são a Parte 2, abaixo.
+Certificados públicos, portfólio, comunidade, estúdio e biblioteca **não**
+fazem parte destas entregas.
 
 Modelo gravado `expansion`: `{profile, diagnostic, learningMap:{nodes[],
 edges[]}, radarSignals[], deleted[] (tombstones), updatedAt, limits}`.
@@ -441,13 +443,161 @@ Endpoints:
   sem resposta na lata; no cotidiano, direto.
 
 
+### Expansão Parte 2 — modos de aula, Aprender Fazendo e trilhas inteligentes
+
+Autenticação igual ao resto (cookie ou `Authorization: Bearer <token do
+aparelho>`), tudo por conta; item de outra conta é 404. Schema v5 acrescenta
+`parte2` por conta, migração aditiva sem tocar em contas/dados. Sem
+pagamento; certificado segue só demonstrando no fluxo existente (verificar
+um projeto registra compreensão demonstrada, **não** emite certificado).
+Assunto/objetivo é texto livre (exemplos nunca são lista fechada). Com
+`AXIA_API_KEY` + `AXIA_MODEL`, a geração usa a IA existente com JSON validado
+(`provider:"axia"`); sem IA, gerador estrutural local
+(`provider:"fallback-local"` + `limitation` dizendo o que falta) — nunca
+finge IA nem conteúdo que não tem. Regra AXIA: em aula/projeto/trilha ela
+guia com perguntas/dicas, sem resposta na lata; conversa cotidiana segue
+direta (`context.mode` aceita `curso|projeto|trilha|pratica` como guiado).
+
+Modelo gravado `parte2`: `{lessons[], projects[], trails[], deleted[]
+(tombstones), updatedAt, modes[12], limits}`. Limites por conta: 200 aulas,
+100 projetos (60 etapas, 300 registros), 100 trilhas (120 nós); escrita com
+rate limit, geração/feedback no limite da AXIA, corpo até 4 MB no merge
+(anexo de projeto até 16 MB, como material).
+
+**Modos de aula** — a mesma aula em 12 modos: `leitura-completa`,
+`leitura-rapida`, `imagens-diagrama`, `visual-interativo`, `narracao`
+(roteiro `script[{text,pauseMs}]` pra TTS do aparelho; o servidor não gera
+arquivo de áudio), `conversa`, `demonstracao-pratica`, `exercicios`,
+`projeto-orientado`, `mapa-mental`, `flashcards`, `simulacao`. Conteúdo de
+cada modo: `{title, intro, objectives[], concepts[], estimatedMinutes,
+sections[{heading,paragraphs[],bullets[],checkQuestion}], items[],
+steps[{id,title,instruction,observe,check,caution,minutes}],
+cards[{id,title,detail,x,y,imagePrompt,altText}], nodes[{id,label,detail,
+children[]}], edges[{from,to,label}], flashcards[{id,front,back,topic}],
+script[], questions[{id,prompt,hint}], simulation{scenario,
+variables[{id,name,description,options[{label,effect}]}],
+decisions[{id,prompt,choices[{label,consequence,reflection}]}],
+reflectionQuestions[]}, svg}` (`svg` só gerado no servidor, em
+diagrama/mapa; imagem nova não é gerada aqui — `imagePrompt`/`altText`
+ficam prontos pra UI). Exercícios públicos:
+`exercises[{id,type(multipla-escolha|completar|aberta),prompt,options[],
+hint,topic,points}]` — **gabarito (`answerIndex`/`acceptedAnswers`) fica só
+no servidor** e nunca sai no payload; a correção devolve acerto/erro + dica,
+sem entregar a resposta.
+
+- `POST /api/parte2/lessons` `{source:{kind(curso-pronto|curso-criado|
+  material-estudos|guia|projeto|trilha-no|livre), refId, title, topic, goal,
+  lessonTitle, level}, contentText?, mode? | modes?[], regenerate?}` →
+  `{ok, lesson, generated{<modo>:{...content, exercises, provider,
+  limitation, cached}}, modes}`. Sem `mode`, usa o jeito do perfil da Parte
+  1 (ler/ouvir/assistir/praticar/conversar). Mesma fonte+assunto reaproveita
+  a aula (id estável) e os modos já gerados; conteúdo novo invalida os
+  modos. Material de Meus Estudos sem texto legível é recusado com
+  explicação (não finge que leu o arquivo).
+- `GET /api/parte2/lessons`, `GET|DELETE /api/parte2/lessons/:id` (aula
+  pública com `availableModes[{id,label,desc,generated}]`, `progress` e
+  `bubbleContext`).
+- `POST /api/parte2/lessons/:id/modes/:mode` `{regenerate?, context?}` gera
+  ou recupera o modo e marca como atual **mantendo contexto e progresso**
+  dos outros modos; `GET` no mesmo caminho só recupera (404 se não gerado).
+- `PUT /api/parte2/lessons/:id/progress` `{mode, percent, status, position,
+  context{position,note,stepId}}` ou `{currentMode, modes{<modo>:{...}}}`.
+  `progress{currentMode, context, modes{<modo>:{status,percent,position,
+  attempts,bestScore,lastScore,completedAt,updatedAt}}, overallPercent,
+  status}` — nota/tentativas são do servidor, sync não forja.
+- `POST /api/parte2/lessons/:id/exercises/grade` `{mode?, answers:{<id>:
+  resposta} | [{id,answer}]}` → `{ok, score, passScore:70, passed,
+  results[{id,correct,points,maxPoints,topic,feedback}], progress,
+  feedback}`. Nota baixa vira sinal no radar da Parte 1; ≥70 resolve.
+- `GET /api/parte2/lessons/:id/bubble-context` → contexto pra bolha usar em
+  `POST /api/axia/chat`/`vision`.
+
+**Aprender Fazendo** — projeto real de qualquer área:
+`project{id,title,goal,area,level,deadline,constraints,
+materialsAvailable[],status(planejando|fazendo|pausado|concluido|arquivado),
+provider,limitation,steps[{id,title,description,status(pendente|fazendo|
+feito|bloqueado|pulado),concepts[],materials[],check,notes,order,
+completedAt,updatedAt}],entries[{id,kind(execucao|resultado|erro|melhoria|
+conceito|nota|feedback-axia|verificacao|evolucao),text,stepId,minutes,
+provider,createdAt}],attachments[{id,materialId,title,url,stepId,note,
+fileUrl}],concepts[],progressPercent,verification{status,score,attempts,
+lastAt,questions[{id,prompt,hint}]},evolution[],bubbleContext}`.
+
+- `POST /api/parte2/projects` `{goal, title?, area?, level?, deadline?,
+  constraints?, materialsAvailable?[], generatePlan?}` → 201 com etapas
+  geradas (IA ou estrutural local marcado). `GET` lista/`GET|PUT|PATCH|
+  DELETE /api/parte2/projects/:id`.
+- `POST /api/parte2/projects/:id/steps`, `PUT|PATCH|DELETE .../steps/:stepId`
+  (concluir etapa registra evolução e atualiza `progressPercent`).
+- `POST /api/parte2/projects/:id/entries` `{kind, text, stepId?, minutes?}`
+  registra execução/resultado/erro/melhoria/conceito; `DELETE
+  .../entries/:entryId`. Feedback/verificação não são forjáveis pelo cliente.
+- `POST /api/parte2/projects/:id/attachments` `{file{name,mime,dataUrl} |
+  materialId | url | text, title?, stepId?, note?}` → anexo é **material de
+  Meus Estudos** (mesmo upload, tipos, 10 MB/arquivo e cota da conta;
+  arquivo em `GET /api/studies/materials/:id/file`) e registra resultado
+  intermediário na evolução.
+- `POST /api/parte2/projects/:id/feedback` `{question?, stepId?}` → feedback
+  da AXIA guiando com perguntas a partir dos registros (sem fazer o projeto
+  pela pessoa), gravado como registro `feedback-axia` com provider marcado.
+- `POST /api/parte2/projects/:id/verify/start` → perguntas de compreensão
+  (critérios só no servidor); `POST .../verify` `{answers:[{id,answer}]}` →
+  `{score, passScore:70, passed, results, verification, project}`.
+- `GET /api/parte2/projects/:id/bubble-context` → prática universal/bolha
+  acompanhando a etapa atual (`mode:"projeto"`).
+
+**Trilhas inteligentes** — objetivo amplo vira trilha adaptável:
+`trail{id,title,goal,level,timeAvailable,interests[],status,provider,
+limitation,nodes[{id,title,type(curso|conhecimento|atividade|projeto|
+pratica|revisao|avaliacao),topic,description,status(nao-iniciado|
+em-progresso|concluido|revisar|bloqueado|pulado),percent,order,dependsOn[],
+alternativeGroup,ref{courseId,lessonId,projectId,materialId},
+estimatedMinutes,source,updatedAt}],adaptations[{at,reason,changes[]}],
+progressPercent,nextNodeId,bubbleContext}`. Nós com o mesmo
+`alternativeGroup` são caminhos alternativos (escolher um).
+
+- `POST /api/parte2/trails` `{goal, title?, level?, timeAvailable?,
+  interests?[], generate?, nodes?}` → 201; geração usa perfil/radar da
+  Parte 1 (jeito, dificuldades, reforços) com IA ou estrutural local.
+  `GET` lista/`GET|DELETE /api/parte2/trails/:id`.
+- `PUT|PATCH /api/parte2/trails/:id` edita campos; com `nodes:[...]` a lista
+  enviada é a trilha (**reorganizar/personalizar** na ordem enviada).
+- `POST /api/parte2/trails/:id/nodes`, `PUT|PATCH|DELETE .../nodes/:nodeId`
+  (progresso por nó atualiza `progressPercent`/`nextNodeId`).
+- `POST /api/parte2/trails/:id/adapt` `{reason?}` → adaptação determinística
+  por evolução + perfil/radar (insere reforço das dificuldades, divide nó
+  travado, cria revisão espaçada do concluído, garante caminhos
+  alternativos), com `adaptation{at,reason,changes[]}` registrado — sem
+  fingir IA.
+
+**Sincronização**: `GET|PUT /api/parte2` (merge), e `GET|PUT /api/state` e
+`GET|PUT /api/sync` também carregam `parte2` (PUT aceita `parte2` com o
+mesmo merge) pro site e o Android na mesma conta. Merge por
+`id`/`updatedAt` + `deleted:[{collection(lessons|projects|trails),id,
+deletedAt}]` (ou item `deleted:true`): sync velho não ressuscita apagado nem
+apaga o que não conhece; etapas/registros/anexos de projeto e nós de trilha
+mesclam por união de id (exclusões internas via `deletedStepIds`/
+`deletedEntryIds`/`deletedNodeIds`). Campos do servidor — modos gerados,
+gabaritos, nota/tentativas, feedback da AXIA e verificação — são preservados
+no merge e não forjáveis via sync (modo novo vindo de sync entra como
+`provider:"sincronizado"`, nunca como IA).
+
+Limites honestos da Parte 2: narração é roteiro pra TTS (sem arquivo de
+áudio do servidor); diagrama/mapa são SVG estrutural (sem geração de imagem
+nova); simulação é cenário de decisões, não simulador físico; sem IA, o
+conteúdo é estrutura guiada a partir do assunto/texto (não aula completa
+inventada) e a correção aberta/verificação usa critérios de termos +
+desenvolvimento mínimo, não julgamento semântico de IA.
+
+
 ## Persistência
 
-Hoje: arquivo JSON (`data/axjlearn-db.json`, schema v4) com **escrita atômica**
+Hoje: arquivo JSON (`data/axjlearn-db.json`, schema v5) com **escrita atômica**
 (arquivo temporário + rename), **backup** `axjlearn-db.json.bak` a cada
 salvamento (recuperação automática se o principal estiver ilegível) e
-**migração de schema versionada** (v1 → v2 → v3 → v4 só acrescenta campos e
-preserva contas e campos desconhecidos; v3 acrescentou Meus Estudos e a v4 a expansão Parte 1).
+**migração de schema versionada** (v1 → v2 → v3 → v4 → v5 só acrescenta campos e
+preserva contas e campos desconhecidos; v3 acrescentou Meus Estudos, a v4 a
+expansão Parte 1 e a v5 a Parte 2).
 Arquivos de materiais ficam em `data/uploads/<conta>/` com os limites acima;
 no plano free eles têm a mesma fragilidade do banco em arquivo (podem sumir
 num reinício/deploy — o endpoint avisa 410 e metadados/texto extraído

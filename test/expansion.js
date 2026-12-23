@@ -58,7 +58,7 @@ const req = (base, method, route, body, headers = {}) => fetch(base + route, {
     });
     let r, d;
     r = await fetch(BASE + '/api/health'); d = await r.json();
-    check('health: expansão parte 1 + schema v4', d.expansion.parte === 1 && d.persistence.schemaVersion === 4);
+    check('health: expansão parte 1 + schema v5 (parte 2 aditiva)', d.expansion.parte === 1 && d.persistence.schemaVersion === 5);
 
     r = await fetch(BASE + '/api/expansion');
     check('expansion exige conta (401 sem login)', r.status === 401);
@@ -242,7 +242,7 @@ const req = (base, method, route, body, headers = {}) => fetch(base + route, {
       d.expansion.profile.goals.length === 0 && d.expansion.learningMap.nodes.length === 0 &&
       d.derived.radar.length === 0);
 
-    /* persistência: reinicia e os dados continuam (migração aditiva v4) */
+    /* persistência: reinicia e os dados continuam (migração aditiva v5) */
     await stopServer();
     const BASE2 = await startServer(3232, {});
     r = await req(BASE2, 'POST', '/api/auth/login', { email: 'ju@exemplo.com', password: 'senha-teste-123' });
@@ -252,8 +252,8 @@ const req = (base, method, route, body, headers = {}) => fetch(base + route, {
       d.expansion.diagnostic.status === 'concluido' &&
       d.expansion.learningMap.nodes.some(n => n.id === 'no-android'));
     const dbFile = JSON.parse(fs.readFileSync(path.join(dataDir, 'axjlearn-db.json'), 'utf8'));
-    check('banco schema v4 com expansion por conta e dados antigos preservados',
-      dbFile.schemaVersion === 4 && dbFile.users.every(u => u.expansion && u.studies && u.state));
+    check('banco schema v5 com expansion por conta e dados antigos preservados',
+      dbFile.schemaVersion === 5 && dbFile.users.every(u => u.expansion && u.studies && u.state));
   } catch (e) {
     console.error(e); falhas++;
   } finally {
