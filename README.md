@@ -236,8 +236,7 @@ direto. Exemplos citados são exemplos, nunca lista fechada.
 ### Meus Estudos / Modo Imersão (site e Android, mesma conta)
 
 Autenticação igual ao resto: cookie de sessão **ou** `Authorization: Bearer
-<token do aparelho>`. Tudo é por conta; item de outra conta é 404. Schema v3
-acrescenta `studies` por conta sem tocar em contas/dados existentes.
+<token do aparelho>`. Tudo é por conta; item de outra conta é 404. Schema v3 acrescentou `studies` e a v4 acrescenta `expansion` (Parte 1) por conta sem tocar em contas/dados existentes.
 Exemplos de `type`/`kind`/`level` são exemplos: os campos aceitam texto livre.
 
 Modelo `studies`: `{settings, formations[], subjects[], events[], grades[],
@@ -359,13 +358,96 @@ Endpoints:
   duplicados e sem emoji como ícone.
 
 
+### Expansão Parte 1 — diagnóstico, perfil inteligente, mapa e radar
+
+Autenticação igual ao resto (cookie ou `Authorization: Bearer <token do
+aparelho>`), tudo por conta. Schema v4 acrescenta `expansion` por conta,
+migração aditiva sem tocar em contas/dados. Sem pagamento; certificado
+segue só demonstrando. Assunto é texto livre (exemplos nunca são lista
+fechada). As partes seguintes (certificados públicos, portfólio,
+comunidade, estúdio, biblioteca, trilhas, projetos) **não** fazem parte
+desta entrega.
+
+Modelo gravado `expansion`: `{profile, diagnostic, learningMap:{nodes[],
+edges[]}, radarSignals[], deleted[] (tombstones), updatedAt, limits}`.
+
+- `profile`: `displayName, goals[], interests[], strengths[],
+  difficulties[], knowledge[{topic, level, confidence}], learningModes[]
+  (ler/ouvir/assistir/praticar/conversar ou texto livre), pace,
+  dailyMinutes, sessionMinutes, preferredTimes[], accessibilityNeeds[],
+  language, contextNotes, memoryControl{useProfileInAxia,
+  useMemoryInAxia, enabled (alias de leitura)}, updatedAt`.
+  `useMemoryInAxia` e o `enabled` de `/api/memory` são a **mesma chave**:
+  ligar/desligar por um lado vale no outro. Perfil (objetivos, jeito,
+  dificuldades, conhecimentos) só entra no prompt da AXIA com
+  `useProfileInAxia:true` (padrão, desligável); itens de memória só com a
+  memória ligada. Sem autorização, nada disso vai pro provedor.
+- `diagnostic`: `status (nao-iniciado|em-andamento|concluido), goal, topic,
+  currentLevel, targetLevel, learningModes[], timeAvailable,
+  dailyMinutes, strengths[], difficulties[], priorKnowledge[], blockers[],
+  answers[{id, question, answer, topic, score, confidence, createdAt,
+  updatedAt}], summary, summarySource (cliente|servidor-local),
+  recommendations[], recommendationsSource, confidence, completedAt,
+  updatedAt`.
+- `learningMap.nodes[]`: `id, title, type, topic, subjectId, formationId,
+  courseId, parentId, status (nao-iniciado|em-progresso|dominado|revisar|
+  bloqueado), mastery, confidence, x, y, source, notes, createdAt,
+  updatedAt`. `edges[]`: `id, from, to, label, type, source, createdAt,
+  updatedAt`.
+- `radarSignals[]`: `id, topic, subjectId, formationId, courseId, source,
+  severity (1–5), score (0–100), status (ativo|observando|resolvido),
+  evidence, recommendation, createdAt, lastSeenAt, updatedAt`.
+- Limites por conta: 500 nós, 1000 arestas, 500 sinais, 200 respostas;
+  textos cortados nos tamanhos do contrato; tipo errado é `400` com
+  explicação; escrita com rate limit de 300/10 min; corpo até 2 MB.
+
+Endpoints:
+
+- `GET /api/expansion` → `{ok, expansion, derived, memory{enabled,
+  itemCount}, serverTime}`. `derived` é calculado na leitura, **não
+  gravado** (não duplicar): `derived.learningMap` traz nós/arestas de Meus
+  Estudos (disciplinas e tópicos de domínio, ids `studies:subject:<id>` /
+  `studies:mastery:<id>`), cursos em andamento (`curso:<id>`, dominado só
+  com certificado do servidor) e cursos criados; `derived.radar` junta os
+  sinais gravados ativos + domínio não compreendido/pra revisar + radar por
+  disciplina do dashboard existente (média, prazos, revisões), ordenado
+  por gravidade; `derived.combinedLearningMap` = gravado + derivado;
+  `derived.profileSignals{strengths, difficulties, diagnosticStatus}`.
+- `PUT /api/expansion` `{expansion:{...parcial}}` (ou o objeto direto) →
+  mesmo payload do GET. Merge de sincronização: campo ausente nunca apaga;
+  `profile`/`diagnostic` com `updatedAt` mais antigo perde nos campos,
+  mas respostas/itens novos entram; coleções mesclam por `id`/`updatedAt`;
+  `deleted:[{collection, id, deletedAt}]` (collection em
+  `learningMapNodes|learningMapEdges|radarSignals|diagnosticAnswers`) ou
+  item com `deleted:true` apaga sem ressuscitar em sync velho — item mais
+  novo que o tombstone ressuscita de propósito.
+- `GET /api/expansion/diagnostic/questions?goal=&topic=` → `{ok,
+  questions[{id, question, field}], note}` — perguntas universais pra
+  qualquer assunto.
+- `POST /api/expansion/diagnostic` `{diagnostic:{...}}` → mesmo payload do
+  GET. Além de mesclar, o servidor deriva de forma determinística (sem
+  fingir IA): `summary`/`recommendations` quando o cliente não mandou
+  (`summarySource:"servidor-local"`), alimenta o perfil (objetivo,
+  interesses, forças, dificuldades, jeito, tempo, conhecimentos), cria
+  nós do mapa (objetivo/dificuldades/base, ids estáveis por assunto) e
+  sinais de radar das dificuldades. Repetir com o mesmo assunto atualiza,
+  não duplica.
+- Sincronização geral: `GET|PUT /api/state` e `GET|PUT /api/sync` também
+  carregam `expansion` + `derived` (PUT aceita `expansion` com o mesmo
+  merge), pro site e o Android usarem a mesma conta. O plano de
+  aprendizagem (`POST /api/learning/plan`) usa jeito/tempo do perfil
+  quando o pedido não informa, e o prompt da AXIA (chat/stream/visão/
+  plano/estudos) recebe o perfil autorizado — em curso continua guiando
+  sem resposta na lata; no cotidiano, direto.
+
+
 ## Persistência
 
-Hoje: arquivo JSON (`data/axjlearn-db.json`, schema v3) com **escrita atômica**
+Hoje: arquivo JSON (`data/axjlearn-db.json`, schema v4) com **escrita atômica**
 (arquivo temporário + rename), **backup** `axjlearn-db.json.bak` a cada
 salvamento (recuperação automática se o principal estiver ilegível) e
-**migração de schema versionada** (v1 → v2 → v3 só acrescenta campos e
-preserva contas e campos desconhecidos; v3 acrescenta Meus Estudos).
+**migração de schema versionada** (v1 → v2 → v3 → v4 só acrescenta campos e
+preserva contas e campos desconhecidos; v3 acrescentou Meus Estudos e a v4 a expansão Parte 1).
 Arquivos de materiais ficam em `data/uploads/<conta>/` com os limites acima;
 no plano free eles têm a mesma fragilidade do banco em arquivo (podem sumir
 num reinício/deploy — o endpoint avisa 410 e metadados/texto extraído

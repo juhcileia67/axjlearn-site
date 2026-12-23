@@ -21,15 +21,21 @@ const AXIA_BASE_URL = String(process.env.AXIA_BASE_URL || 'https://api.openai.co
 const AXIA_TIMEOUT_MS = Math.min(120000, Math.max(1000, Number(process.env.AXIA_TIMEOUT_MS) || 30000));
 const AXIA_RATE_LIMIT = Math.min(1000, Math.max(1, Number(process.env.AXIA_RATE_LIMIT_PER_10MIN) || 60));
 const DATABASE_URL_CONFIGURED = Boolean(String(process.env.DATABASE_URL || '').trim());
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 const ASSET_VERSION = '20261222-8';
 const { createStudies } = require('./src/studies');
+const { createExpansion } = require('./src/expansion');
 /* Meus Estudos (Modo Imersão): módulo próprio; dependências por função para
    não duplicar AXIA/conta. clean/saveDb são resolvidos na chamada. */
 const studiesApi = createStudies({
   clean: (...a) => clean(...a), dataDir: DATA_DIR, saveDb: () => saveDb(),
   axiaConfigured, axiaLimitation, axiaProviderChat, axiaSystemMessages, parseJsonObject,
   axiaRateLimit: AXIA_RATE_LIMIT,
+});
+/* Expansão Parte 1: diagnóstico/perfil/mapa/radar (src/expansion.js). */
+const expansionApi = createExpansion({
+  clean: (...a) => clean(...a), saveDb: () => saveDb(),
+  studiesDashboard: user => studiesApi.dashboard(user),
 });
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 if (!process.env.SESSION_SECRET) console.warn('[AXJLearn] SESSION_SECRET não definida: sessões caem a cada reinício. Cadastre no Render.');
@@ -39,7 +45,9 @@ const emptyState = () => ({ profile: {}, preferences: {}, progress: {}, saved: [
 /* ---------- banco em arquivo JSON: migração + escrita atômica + backup ----------
    Schema v1 (sem campo): {users,sessions,pairingCodes,devices}, state parcial.
    Schema v2: state completo, conversations e memory por conta.
-   Schema v3: + studies (Meus Estudos/Modo Imersão) por conta. A migração só
+   Schema v3: + studies (Meus Estudos/Modo Imersão) por conta.
+   Schema v4: + expansion (Parte 1: diagnóstico/perfil/mapa/radar) por conta.
+   A migração só
    ACRESCENTA o que falta e preserva contas/campos desconhecidos: nada some.
    Caminho definitivo (documentado no README): PostgreSQL via DATABASE_URL;
    enquanto ela não existir, o JSON atômico abaixo é a fonte da verdade e o
@@ -59,6 +67,7 @@ function migrateDb(raw) {
     if (!Array.isArray(u.memory.items)) u.memory.items = [];
     u.memory.enabled = u.memory.enabled === true;
     studiesApi.ensureStudies(u); // v3: acrescenta Meus Estudos sem tocar no resto
+    expansionApi.ensureExpansion(u); // v4: acrescenta expansão Parte 1, aditivo
   }
   out.schemaVersion = SCHEMA_VERSION;
   return out;
@@ -561,8 +570,16 @@ function axiaSystemMessages(contexto, user) {
         (contexto.tela ? ', tela: ' + contexto.tela : '') +
         '. Vale a regra de não dar resposta na lata: guie com perguntas e dicas.',
   });
-  // Memória só entra se a pessoa ligou explicitamente (autorizada).
-  if (user && user.memory && user.memory.enabled === true && Array.isArray(user.memory.items) && user.memory.items.length) {
+  // Perfil inteligente só entra se autorizado no controle de memórias.
+  const profileContext = user ? expansionApi.axiaProfileContext(user) : null;
+  if (profileContext) msgs.push({ role: 'system', content: profileContext });
+  // Memória só entra se a pessoa ligou explicitamente (autorizada) e não
+  // desligou o uso na AXIA pelo controle de memórias do perfil.
+  const memoryAllowed = !(user && user.expansion && user.expansion.profile &&
+    user.expansion.profile.memoryControl &&
+    user.expansion.profile.memoryControl.useMemoryInAxia === false &&
+    user.memory && user.memory.enabled !== true);
+  if (memoryAllowed && user && user.memory && user.memory.enabled === true && Array.isArray(user.memory.items) && user.memory.items.length) {
     msgs.push({
       role: 'system',
       content: 'Memória autorizada pela pessoa (use só para personalizar, sem expor de forma estranha):\n- ' +
@@ -840,9 +857,10 @@ function normalizePlan(raw, goal) {
 async function axiaLearningPlan(user, body) {
   const goal = clean(body && body.goal, 300);
   if (!goal) return { error: 'Conta pra AXIA o que tu quer aprender (goal). Vale qualquer assunto.' };
+  const perfil = user ? expansionApi.ensureExpansion(user).profile : null;
   const opts = {
-    level: clean(body.level, 80), mode: clean(body.mode, 80),
-    timeAvailable: clean(body.timeAvailable, 80),
+    level: clean(body.level, 80), mode: clean(body.mode, 80) || (perfil ? perfil.learningModes.join(', ') : ''),
+    timeAvailable: clean(body.timeAvailable, 80) || (perfil && perfil.dailyMinutes ? perfil.dailyMinutes + ' min por dia' : ''),
     interests: Array.isArray(body.interests) ? body.interests.slice(0, 10).map(i => clean(i, 80)).filter(Boolean)
       : clean(body.interests, 200) ? [clean(body.interests, 200)] : [],
   };
@@ -887,6 +905,7 @@ async function api(req, res, url) {
     axia: axiaStatus(),
     google: { configured: Boolean(GOOGLE_CLIENT_ID) },
     studies: { area: 'Já estou estudando / Modo Imersão — Meus Estudos', limits: studiesApi.publicLimits() },
+    expansion: { parte: 1, area: 'Diagnóstico inicial, perfil inteligente, mapa de aprendizagem e radar de dificuldades', limits: expansionApi.LIMITS },
     persistence: {
       type: 'json-file', schemaVersion: SCHEMA_VERSION, atomicWrite: true, backup: true,
       databaseUrlConfigured: DATABASE_URL_CONFIGURED,
@@ -902,7 +921,7 @@ async function api(req, res, url) {
     const name = clean(b.name, 80), email = clean(b.email, 160).toLowerCase(), password = String(b.password || '');
     if (!name || !emailOk(email) || password.length < 8) return sendJson(req, res, 400, { erro: 'Confere nome, e-mail e senha (mínimo 8 caracteres).' });
     if (db.users.some(u => u.email === email)) return sendJson(req, res, 409, { erro: 'Esse e-mail já tem conta. Tenta entrar.' });
-    const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies() };
+    const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion() };
     db.users.push(user);
     const t = startSession(user);
     saveDb();
@@ -940,7 +959,7 @@ async function api(req, res, url) {
         user.googleSub = perfil.sub;
         if (!user.name && perfil.name) user.name = perfil.name;
       } else {
-        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies() };
+        user = { id: crypto.randomUUID(), name: perfil.name || perfil.email.split('@')[0], email: perfil.email, passwordHash: null, googleSub: perfil.sub, createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion() };
         db.users.push(user);
       }
     }
@@ -965,7 +984,7 @@ async function api(req, res, url) {
   /* estado do aluno (site e Android, mesma conta) */
   if (route === '/api/state' && req.method === 'GET') {
     const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
-    return sendJson(req, res, 200, { state: u.state || emptyState(), conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u) });
+    return sendJson(req, res, 200, { state: u.state || emptyState(), conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u), expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u) });
   }
   if (route === '/api/state' && req.method === 'PUT') {
     const u = authUser(req); if (!u) return sendJson(req, res, 401, { erro: 'Entra na tua conta primeiro.' });
@@ -975,8 +994,9 @@ async function api(req, res, url) {
     mergeClientState(u, b.state);
     if (Array.isArray(b.conversations)) mergeConversations(u, b.conversations);
     if (b.studies || (b.state && b.state.studies)) studiesApi.mergeStudies(u, b.studies || b.state.studies);
+    if (b.expansion) { try { expansionApi.mergeExpansion(u, b.expansion); } catch (e) { return sendJson(req, res, e.status || 400, { ok: false, erro: e.message }); } }
     saveDb();
-    return sendJson(req, res, 200, { ok: true, updatedAt: u.state.updatedAt, state: u.state, conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u) });
+    return sendJson(req, res, 200, { ok: true, updatedAt: u.state.updatedAt, state: u.state, conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u), studies: studiesApi.publicStudies(u), expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u) });
   }
 
   /* pareamento site <-> Android */
@@ -1014,7 +1034,8 @@ async function api(req, res, url) {
     return sendJson(req, res, 200, {
       ok: true, user: publicUser(u), state: u.state || emptyState(),
       conversations: (u.conversations || []).map(publicConversation),
-      memory: publicMemory(u), studies: studiesApi.publicStudies(u), serverTime: Date.now(),
+      memory: publicMemory(u), studies: studiesApi.publicStudies(u),
+      expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u), serverTime: Date.now(),
     });
   }
   if (route === '/api/sync' && req.method === 'PUT') {
@@ -1024,18 +1045,20 @@ async function api(req, res, url) {
     // Aceita {state,...} e também os campos soltos no corpo.
     const incomingState = b.state && typeof b.state === 'object' ? b.state
       : (b.profile || b.progress || b.notes || b.createdCourses || b.materials || b.preferences || b.projects || b.saved) ? b : null;
-    if (!incomingState && !Array.isArray(b.conversations) && b.memory === undefined && !b.studies) {
+    if (!incomingState && !Array.isArray(b.conversations) && b.memory === undefined && !b.studies && !b.expansion) {
       return sendJson(req, res, 400, { erro: 'Estado inválido: manda state, conversations, memory ou studies.' });
     }
     if (b.memory !== undefined && !applyMemory(u, b.memory)) return sendJson(req, res, 400, { erro: 'Memória inválida (máximo 100 itens de 500 caracteres).' });
     if (incomingState) mergeClientState(u, incomingState);
     if (Array.isArray(b.conversations)) mergeConversations(u, b.conversations);
     if (b.studies || (incomingState && incomingState.studies)) studiesApi.mergeStudies(u, b.studies || incomingState.studies);
+    if (b.expansion) { try { expansionApi.mergeExpansion(u, b.expansion); } catch (e) { return sendJson(req, res, e.status || 400, { ok: false, erro: e.message }); } }
     saveDb();
     return sendJson(req, res, 200, {
       ok: true, updatedAt: u.state ? u.state.updatedAt : Date.now(), state: u.state,
       conversations: (u.conversations || []).map(publicConversation), memory: publicMemory(u),
       studies: studiesApi.publicStudies(u),
+      expansion: expansionApi.publicExpansion(u), derived: expansionApi.derived(u),
       serverTime: Date.now(),
     });
   }
@@ -1240,6 +1263,11 @@ async function api(req, res, url) {
     const result = await axiaLearningPlan(authUser(req), b);
     if (result.error) return sendJson(req, res, 400, { ok: false, erro: result.error, error: result.error });
     return sendJson(req, res, 200, result);
+  }
+
+  /* Expansão Parte 1: diagnóstico, perfil inteligente, mapa e radar */
+  if (route.startsWith('/api/expansion')) {
+    return expansionApi.handle(req, res, url, authUser(req), { sendJson, readBody, rateLimited });
   }
 
   /* Meus Estudos / Modo Imersão: CRUD, materiais, planejamento, AXIA acadêmica */
