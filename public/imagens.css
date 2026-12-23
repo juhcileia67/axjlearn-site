@@ -18,3 +18,36 @@
   .axj-imagem-acoes{width:100%}
   .axj-imagem-btn{flex:1}
 }
+
+/* Explicações ilustradas contextuais (dentro da tela, sem seção separada) */
+.axj-ilustradas{margin:16px 0;padding:14px;border:1px dashed var(--linha,#e7dfd0);border-radius:18px;background:var(--superficie,#fff)}
+.axj-ilustradas-rotulo{margin:0 0 10px;font-weight:650;line-height:1.4}
+.axj-ilustradas-rotulo span{font-weight:500;color:var(--suave,#6f6879)}
+.axj-ilustradas-botoes{display:flex;flex-wrap:wrap;gap:8px}
+.axj-ilustradas-btn{min-height:44px;padding:10px 16px;font-size:.95rem;border-radius:999px}
+.axj-ilustradas-btn[aria-expanded="true"]{background:var(--acento,#e4572e);border-color:var(--acento,#e4572e);color:var(--sobre-acento,#fff)}
+.axj-ilustradas-btn:focus-visible{outline:3px solid var(--acento,#e4572e);outline-offset:2px}
+.axj-ilustradas-saida{margin-top:6px}
+.axj-ilustradas-saida .axj-imagem{margin:12px 0 4px}
+.axj-seq{margin:12px 0 4px;padding:14px;border:1px solid var(--linha,#e7dfd0);border-radius:18px;background:var(--superficie,#fff)}
+.axj-seq h4{margin:0 0 12px;font-size:1rem}
+.axj-seq-lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:14px}
+.axj-seq-passo{position:relative}
+.axj-seq-passo:not(:last-child)::after{content:"→";position:absolute;top:56px;right:-14px;font-size:1.2rem;color:var(--suave,#6f6879);z-index:1}
+.axj-seq-passo figure{margin:0}
+.axj-seq-passo svg{display:block;width:100%;height:auto;border-radius:14px}
+.axj-seq-passo figcaption{margin-top:8px;font-size:.93rem;line-height:1.5;color:var(--tinta,#1c1a24)}
+.axj-seq-credito{margin:12px 0 0;color:var(--suave,#6f6879)}
+.msg .axj-ilustradas{margin:12px 0 2px;padding:10px}
+@media (max-width:560px){
+  .axj-ilustradas{padding:12px;border-radius:16px}
+  .axj-ilustradas-btn{flex:1 1 calc(50% - 8px)}
+  .axj-seq{padding:12px}
+  .axj-seq-passo:not(:last-child)::after{content:"↓";top:auto;right:50%;bottom:-18px}
+}
+@media (prefers-reduced-motion:reduce){
+  .axj-ilustradas-btn{transition:none}
+}
+/* Modo Imagens e diagrama (parte2): desenho combinado ocupa o quadro */
+.p2-quadro-arte:has(> svg){height:auto;padding:0}
+.p2-quadro-arte > svg{display:block;width:100%;height:auto}

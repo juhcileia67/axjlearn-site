@@ -549,6 +549,15 @@
       P2_MODOS.map(([id, nome, ic]) => '<button type="button" data-p2-modo="' + id + '" class="' + (reg.progress.currentMode === id ? 'ativo' : '') + '" aria-pressed="' + (reg.progress.currentMode === id) + '">' +
         p2Icone(ic) + '<span>' + nome + '</span>' + (reg.ui.visitedModes.includes(id) && reg.progress.currentMode !== id ? '<i class="p2-visitado" aria-label="já visitado"></i>' : '') + '</button>').join('') +
       '</div>' +
+      /* Explicações ilustradas contextuais dentro da aula/disciplina.
+         No guia Mãe, quem coloca a barra é o mae.js (sem duplicar). */
+      (ctx.kind !== 'guia' && window.AXJ_ILUSTRADAS ? window.AXJ_ILUSTRADAS.opcoes({
+        titulo: ctx.title,
+        texto: [ctx.courseTitle, ctx.title, ctx.blocks.map(b => b.heading + '. ' + b.text).join(' ').slice(0, 1500)].filter(Boolean).join(' '),
+        labels: ctx.blocks.map(b => b.heading),
+        exemplos: ctx.blocks.map(b => b.text),
+        passos: p2PassosDoModo(ctx, reg, 'demonstracao-pratica'),
+      }) : '') +
       (p2Ui.carregandoModo === reg.progress.currentMode ? '<p class="sub" role="status">Pedindo a versão da AXIA pra este modo… se ela não responder, fica o roteiro deste aparelho.</p>' : '') +
       '<div class="p2-modo-corpo" id="p2ModoCorpo">' + p2ModoCorpoHtml(ctx, reg) + '</div>' +
       p2SyncHtml() +
@@ -585,9 +594,18 @@
         (rec && rec.content.svg ? '<div class="p2-svg" role="img" aria-label="Diagrama de ' + esc(ctx.title) + '">' + rec.content.svg + '</div>' : '') +
         '<div class="p2-imagens">' + blocks.map((b, i) => {
           const card = cards && cards[i];
-          return '<figure class="p2-quadro acento-' + (i % 5) + '"><div class="p2-quadro-arte">' + p2Icone(icones[i % icones.length]) +
-            '<span>' + String(i + 1).padStart(2, '0') + '</span></div><figcaption><strong>' + esc(b.heading) + '</strong><p>' +
-            esc(card && card.altText ? card.altText : p2PrimeiraFrase(b.text)) + '</p></figcaption></figure>';
+          /* Desenho combinado do assunto real do bloco (personagem, objeto,
+             cenário e cena do tema), não ícone genérico de decoração. */
+          const arte = window.AXJ_ILUSTRADAS
+            ? window.AXJ_ILUSTRADAS.svgCombinado({ titulo: b.heading,
+                texto: ctx.title + ' ' + b.heading + ' ' + b.text,
+                labels: [b.heading],
+                alt: (card && card.altText) || ('Ilustração de ' + b.heading + ': ' + p2PrimeiraFrase(b.text)) })
+            : p2Icone(icones[i % icones.length]) + '<span>' + String(i + 1).padStart(2, '0') + '</span>';
+          return '<figure class="p2-quadro acento-' + (i % 5) + '"><div class="p2-quadro-arte">' + arte +
+            '</div><figcaption><strong>' + esc(b.heading) + '</strong><p>' +
+            esc(card && card.altText ? card.altText : p2PrimeiraFrase(b.text)) + '</p>' +
+            '<small>Ilustração própria do AXJLearn (SVG leve, não é foto).</small></figcaption></figure>';
         }).join('') + '</div>';
     }
     if (modo === 'visual-interativo') {

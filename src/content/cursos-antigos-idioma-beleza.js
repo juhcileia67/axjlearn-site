@@ -9,7 +9,7 @@ module.exports = [
   ementa: 'Inglês prático para quem começa do zero: cumprimentos e apresentação pessoal, família e rotina no presente simples, perguntas com Wh- e respostas curtas, compras e preços, restaurante, direções e transporte, horários e datas, passado simples para contar o que aconteceu, futuro com will e going to, comparativos, pedidos educados com can e could, trabalho e entrevista básica, telefone e mensagens, frases de saúde e farmácia, fechando com uma conversa completa de revisão. Cada frase vem com tradução e pronúncia aproximada, e cada aula treina fala e escrita.',
   objetivos: ['Apresentar-se e cumprimentar com naturalidade, dizendo nome, origem e ocupação', 'Falar da família e da rotina usando o presente simples sem travar', 'Fazer e responder perguntas com What, Where, When, Who, Why e How', 'Comprar, perguntar preços, pedir comida e entender valores e troco', 'Pedir e entender direções, transporte, horários e datas', 'Contar o que aconteceu ontem e falar de planos futuros', 'Comparar coisas e fazer pedidos educados com can e could', 'Se virar em entrevista básica, telefone, mensagens, farmácia e conversa completa'],
   pre: ['nenhum — começa do zero', 'um caderno ou o bloco de notas do celular para escrever as frases tuas'],
-  cargaHoras: 24, refs: ['wikilivros', 'wikipedia', 'wikiversidade'],
+  cargaHoras: 24, refs: ['british-council', 'cambridge-dictionary', 'cefr', 'wikilivros'],
   keywords: ['inglês', 'english', 'conversação', 'viagem', 'apresentação', 'compras', 'restaurante', 'entrevista'],
   modules: [
     M('Primeiras conversas', 'Cumprimentar, apresentar-se, falar da família e perguntar de verdade.', [

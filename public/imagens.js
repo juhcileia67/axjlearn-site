@@ -213,7 +213,265 @@
       [g.area, g.title, g.desc || ''].join(' '), [],
       'Observe a ilustração antes dos passos: ela mostra a ideia principal do guia.');
   }
+  /* ============================================================
+     Explicações ilustradas contextuais (sem seção separada):
+     biblioteca SVG combinável — personagem minimalista com poses,
+     objetos, cenários e setas na mesma identidade das cenas acima.
+     Cursos permanentes usam a cena preparada do tema; AXIA e
+     aprendizado personalizado combinam os elementos a partir do
+     texto/passos reais do conteúdo. Tudo inline, sem rede.
+     API: window.AXJ_ILUSTRADAS.opcoes(ctx) devolve a barra com
+     'Ver exemplo ilustrado', 'Mostrar como se faz',
+     'Visualizar passo a passo' e 'Explicar com desenhos' pra
+     colocar dentro da tela onde a pessoa já está — mesmo que ela
+     já tenha compreendido, é escolha dela ver desenhado. */
+  const cortaTxt = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
+
+  /* Personagem: origem nos pés, ~120 de altura. pose muda braços/pernas. */
+  function personagem(x, y, pose, cor, escala) {
+    const roupa = cor || C.violeta, pele = '#f2c49b', cabelo = '#2b2135';
+    const braco = d => `<path d="${d}" fill="none" stroke="${roupa}" stroke-width="10" stroke-linecap="round"/>`;
+    const mao = (hx, hy) => `<circle cx="${hx}" cy="${hy}" r="6" fill="${pele}"/>`;
+    const bracos = {
+      apontando: braco('M14 -78 L46 -102') + mao(48, -103) + braco('M-14 -78 L-26 -48') + mao(-27, -46),
+      pensando: braco('M14 -78 L30 -62 L16 -92') + mao(15, -93) + braco('M-14 -78 L-4 -54 L12 -58') +
+        `<circle cx="34" cy="-118" r="5" fill="#fff" stroke="${C.suave}"/><circle cx="48" cy="-132" r="8" fill="#fff" stroke="${C.suave}"/>` +
+        T(48, -127, '?', 12, C.violeta),
+      fazendo: braco('M14 -78 L38 -56') + mao(40, -55) + braco('M-14 -78 L30 -48') + mao(32, -47),
+      lendo: braco('M14 -78 L30 -58') + braco('M-14 -78 L-30 -58') +
+        `<path d="M-34 -74 Q-17 -82 0 -74 Q17 -82 34 -74 V-44 Q17 -52 0 -44 Q-17 -52 -34 -44 Z" fill="#fff" stroke="${C.suave}" stroke-width="3"/>` +
+        `<path d="M0 -74 V-44" stroke="${C.suave}" stroke-width="2"/>`,
+      celebrando: braco('M14 -78 L38 -112') + mao(40, -114) + braco('M-14 -78 L-38 -112') + mao(-40, -114) +
+        T(-44, -128, '✦', 16, C.ouro) + T(46, -134, '✦', 13, C.acento),
+      andando: braco('M14 -78 L34 -58') + mao(35, -56) + braco('M-14 -78 L-34 -64') + mao(-35, -62),
+    }[pose] || '';
+    const pernas = pose === 'andando'
+      ? `<path d="M-7 -36 L-24 -2 M7 -36 L20 -14 L30 -2" fill="none" stroke="${C.tinta}" stroke-width="10" stroke-linecap="round"/>`
+      : `<path d="M-8 -36 L-11 -2 M8 -36 L11 -2" fill="none" stroke="${C.tinta}" stroke-width="10" stroke-linecap="round"/>`;
+    return `<g transform="translate(${x} ${y}) scale(${escala || 1})" aria-hidden="true">${pernas}` +
+      `<rect x="-18" y="-88" width="36" height="56" rx="15" fill="${roupa}"/>` + bracos +
+      `<circle cx="0" cy="-104" r="17" fill="${pele}"/>` +
+      `<path d="M-17 -106 A17 17 0 0 1 17 -106 L17 -112 A17 15 0 0 0 -17 -112 Z" fill="${cabelo}"/>` +
+      `<circle cx="-6" cy="-102" r="2.2" fill="${C.tinta}"/><circle cx="6" cy="-102" r="2.2" fill="${C.tinta}"/>` +
+      `<path d="M-5 -94 Q0 -90 5 -94" fill="none" stroke="${C.tinta}" stroke-width="2.4" stroke-linecap="round"/></g>`;
+  }
+
+  /* Objetos combináveis, centrados em (x,y), caixa ~76×76. */
+  const OBJETOS = {
+    livro: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M-30 -24 Q-15 -30 0 -24 Q15 -30 30 -24 V24 Q15 18 0 24 Q-15 18 -30 24 Z" fill="#fff" stroke="${C.violeta}" stroke-width="4"/><path d="M0 -24 V24" stroke="${C.violeta}" stroke-width="3"/><path d="M-22 -12 H-7 M-22 -2 H-7 M7 -12 H22 M7 -2 H22" stroke="${C.suave}" stroke-width="3" stroke-linecap="round"/></g>`,
+    panela: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M-32 -6 H32 L26 30 H-26 Z" fill="${C.tinta}"/><rect x="-36" y="-14" width="72" height="10" rx="5" fill="${C.suave}"/><path d="M-14 -24 C-20 -34 -8 -38 -14 -48 M10 -24 C4 -34 16 -38 10 -48" fill="none" stroke="${C.acento}" stroke-width="4" stroke-linecap="round"/></g>`,
+    celular: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><rect x="-17" y="-34" width="34" height="68" rx="8" fill="${C.tinta}"/><rect x="-12" y="-26" width="24" height="46" rx="4" fill="#bfe3f2"/><circle cx="0" cy="27" r="3.5" fill="#fff"/></g>`,
+    documento: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><rect x="-26" y="-34" width="52" height="68" rx="7" fill="#fff" stroke="${C.suave}" stroke-width="3"/><circle cx="-11" cy="-16" r="9" fill="${C.ouro}"/><path d="M3 -22 H19 M3 -12 H19 M-18 4 H18 M-18 15 H10" stroke="#cfc6b8" stroke-width="5" stroke-linecap="round"/><rect x="-18" y="24" width="36" height="6" rx="3" fill="${C.acento}"/></g>`,
+    dinheiro: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><rect x="-36" y="-20" width="72" height="42" rx="8" fill="${C.verde}"/><circle cx="0" cy="1" r="14" fill="#fff" opacity=".92"/>${T(0, 7, 'R$', 13, C.verde)}</g>`,
+    planta: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M0 34 V-6" stroke="${C.verde}" stroke-width="6" stroke-linecap="round"/><path d="M0 8 C-26 8 -36 -8 -34 -26 C-14 -24 0 -10 0 8Z" fill="${C.verde}"/><path d="M0 -4 C26 -4 36 -20 34 -38 C14 -36 0 -22 0 -4Z" fill="#35a06f"/><path d="M-28 36 H28" stroke="#8a5a2b" stroke-width="7" stroke-linecap="round"/></g>`,
+    relogio: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><circle r="32" fill="#fff" stroke="${C.tinta}" stroke-width="5"/><path d="M0 0 V-20 M0 0 L14 8" stroke="${C.acento}" stroke-width="5" stroke-linecap="round"/></g>`,
+    escudo: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M0 -36 L30 -24 V4 C30 24 16 34 0 40 C-16 34 -30 24 -30 4 V-24 Z" fill="${C.verde}"/><path d="M-14 0 L-4 11 L17 -13" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+    lampada: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><circle cy="-10" r="24" fill="#ffe9a8" stroke="${C.ouro}" stroke-width="4"/><path d="M-9 12 H9 M-7 20 H7" stroke="${C.tinta}" stroke-width="5" stroke-linecap="round"/><path d="M-14 -18 L14 2 M14 -18 L-14 2" stroke="${C.acento}" stroke-width="3.5"/></g>`,
+    ferramenta: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M14 -34 a15 15 0 1 0 12 22 L-16 34 a8 8 0 0 1 -12 -12 L12 -8 a15 15 0 0 0 2 -26Z" fill="${C.suave}"/></g>`,
+    mochila: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><rect x="-26" y="-26" width="52" height="60" rx="16" fill="${C.acento}"/><rect x="-16" y="2" width="32" height="24" rx="9" fill="#fff" opacity=".85"/><path d="M-12 -26 a12 10 0 0 1 24 0" fill="none" stroke="${C.tinta}" stroke-width="5"/></g>`,
+    globo: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><circle r="31" fill="#bfe3f2" stroke="${C.verde}" stroke-width="4"/><path d="M-31 0 H31 M0 -31 C14 -16 14 16 0 31 C-14 16 -14 -16 0 -31" fill="none" stroke="${C.verde}" stroke-width="3"/></g>`,
+    musica: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M-8 22 V-28 L26 -36 V14" fill="none" stroke="${C.violeta}" stroke-width="6"/><ellipse cx="-18" cy="26" rx="13" ry="9" fill="${C.acento}" transform="rotate(-18 -18 26)"/><ellipse cx="16" cy="18" rx="13" ry="9" fill="${C.verde}" transform="rotate(-18 16 18)"/></g>`,
+    pincel: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M22 -36 L-8 12" stroke="#8a5a2b" stroke-width="9" stroke-linecap="round"/><path d="M-8 12 C-20 22 -24 32 -22 40 C-12 38 -2 30 2 20 Z" fill="${C.violeta}"/><circle cx="-28" cy="30" r="7" fill="${C.acento}"/><circle cx="22" cy="34" r="6" fill="${C.ouro}"/></g>`,
+    computador: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><rect x="-36" y="-28" width="72" height="48" rx="7" fill="${C.tinta}"/>${T(0, 6, '</>', 22, C.ouro)}<path d="M-14 34 H14 M0 20 V34" stroke="${C.tinta}" stroke-width="6" stroke-linecap="round"/></g>`,
+    chave: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><circle cx="-16" cy="-14" r="16" fill="none" stroke="${C.ouro}" stroke-width="8"/><path d="M-4 -2 L30 32 M18 20 L30 12 M26 28 L36 20" stroke="${C.ouro}" stroke-width="8" stroke-linecap="round"/></g>`,
+    coracao: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M0 32 C-42 6 -34 -30 -14 -30 C-4 -30 0 -22 0 -16 C0 -22 4 -30 14 -30 C34 -30 42 6 0 32Z" fill="${C.acento}"/></g>`,
+    caixa: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M-34 -12 L0 -28 L34 -12 V26 L0 38 L-34 26 Z" fill="#e8c48a" stroke="#b9834a" stroke-width="3"/><path d="M-34 -12 L0 2 L34 -12 M0 2 V38" fill="none" stroke="#b9834a" stroke-width="3"/></g>`,
+    agua: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M0 -38 C0 -38 -28 -6 -28 12 a28 24 0 0 0 56 0 C28 -6 0 -38 0 -38Z" fill="#7fc8e8"/><circle cx="-9" cy="12" r="6" fill="#fff" opacity=".85"/></g>`,
+    estrela: (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M0 -36 L10 -11 L37 -10 L16 7 L23 34 L0 18 L-23 34 L-16 7 L-37 -10 L-10 -11 Z" fill="${C.ouro}"/></g>`,
+  };
+  const OBJ_REGRAS = [
+    [/arroz|feijao|panela|cozinha|receita|comida|fogao|refeicao/, 'panela'],
+    [/celular|telefone|aplicativo|whatsapp|mensagem|foto|video|live|streaming/, 'celular'],
+    [/documento|identidade|cpf|rg|certidao|contrato|assinatura/, 'documento'],
+    [/dinheiro|pix|banco|cartao|orcamento|divida|salario|preco/, 'dinheiro'],
+    [/planta|natureza|jardim|fotossintese|ecologia|meio ambiente/, 'planta'],
+    [/tempo|horario|relogio|prazo|rotina|calendario|agenda/, 'relogio'],
+    [/seguranca|protecao|direito|violencia|senha|golpe/, 'escudo'],
+    [/ideia|eletric|circuito|lampada|energia|entender|descobrir/, 'lampada'],
+    [/consertar|ferramenta|montar|reparo|manutencao|construir/, 'ferramenta'],
+    [/escola|mochila|material escolar|aula|estudar/, 'mochila'],
+    [/mapa|geografia|mundo|pais|viagem|territorio/, 'globo'],
+    [/musica|violao|ritmo|cantar|instrumento/, 'musica'],
+    [/arte|desenho|pintura|cor|criar|design/, 'pincel'],
+    [/programacao|codigo|computador|algoritmo|internet|site/, 'computador'],
+    [/chave|acesso|destrancar|porta|casa/, 'chave'],
+    [/emocao|sentimento|amor|familia|cuidado|coracao/, 'coracao'],
+    [/organizar|guardar|caixa|quarto|arrumar/, 'caixa'],
+    [/agua|higiene|banho|lavar|dente|sabao/, 'agua'],
+    [/livro|ler|leitura|texto|historia|redacao|estudo/, 'livro'],
+  ];
+  const OBJ_POR_CENA = { panela: 'panela', dinheiro: 'dinheiro', documento: 'documento', planta: 'planta',
+    escudo: 'escudo', codigo: 'computador', camera: 'celular', musica: 'musica', arte: 'pincel',
+    higiene: 'agua', casa: 'chave', mapa: 'globo', circuito: 'lampada', energia: 'lampada',
+    emocao: 'coracao', pessoas: 'coracao', emprego: 'documento', roupa: 'agua', costura: 'ferramenta' };
+
+  /* Cenários leves de fundo (480×240), atrás do conteúdo. */
+  const CENARIOS = {
+    padrao: () => `<circle cx="440" cy="34" r="52" fill="${C.ouro}" opacity=".18"/><circle cx="36" cy="216" r="44" fill="${C.violeta}" opacity=".14"/><path d="M0 222 H480" stroke="${C.suave}" stroke-width="3" opacity=".35"/>`,
+    casa: () => `<path d="M330 74 L408 22 L486 74" fill="none" stroke="${C.acento}" stroke-width="7" opacity=".4" stroke-linecap="round"/><rect x="352" y="72" width="104" height="78" fill="#fff" opacity=".45"/><rect x="392" y="104" width="30" height="46" fill="${C.verde}" opacity=".45"/><path d="M0 222 H480" stroke="${C.suave}" stroke-width="3" opacity=".35"/>`,
+    cozinha: () => `<rect x="356" y="26" width="92" height="70" rx="8" fill="#bfe3f2" opacity=".55"/><path d="M402 26 V96 M356 61 H448" stroke="#fff" stroke-width="5" opacity=".7"/><path d="M0 196 H480" stroke="#b9834a" stroke-width="10" opacity=".4"/><path d="M0 222 H480" stroke="${C.suave}" stroke-width="3" opacity=".3"/>`,
+    escola: () => `<rect x="300" y="24" width="156" height="96" rx="10" fill="${C.verde}" opacity=".28"/><rect x="300" y="24" width="156" height="96" rx="10" fill="none" stroke="${C.verde}" stroke-width="4" opacity=".5"/><path d="M322 52 H434 M322 76 H402" stroke="#fff" stroke-width="6" opacity=".65" stroke-linecap="round"/><path d="M0 222 H480" stroke="${C.suave}" stroke-width="3" opacity=".35"/>`,
+    natureza: () => `<circle cx="436" cy="42" r="26" fill="${C.ouro}" opacity=".65"/><path d="M404 222 V150 M404 168 C376 168 362 146 364 124 C388 126 402 144 404 168Z M404 156 C432 156 446 136 444 114 C420 116 406 132 404 156Z" stroke="${C.verde}" stroke-width="6" fill="${C.verde}" opacity=".45"/><path d="M0 222 H480" stroke="${C.verde}" stroke-width="5" opacity=".4"/>`,
+    rua: () => `<rect x="352" y="52" width="52" height="170" fill="${C.violeta}" opacity=".22"/><rect x="414" y="86" width="46" height="136" fill="${C.acento}" opacity=".2"/>${[70, 102, 134].map(yy => `<rect x="366" y="${yy}" width="12" height="14" fill="#fff" opacity=".7"/><rect x="428" y="${yy + 18}" width="11" height="13" fill="#fff" opacity=".7"/>`).join('')}<path d="M0 222 H480" stroke="${C.tinta}" stroke-width="6" opacity=".3"/>`,
+  };
+  const CENARIO_REGRAS = [
+    [/cozinha|arroz|panela|receita|comida|fogao/, 'cozinha'],
+    [/escola|aula|professor|quadro|faculdade|disciplina|estudar/, 'escola'],
+    [/natureza|planta|jardim|parque|rio|ecologia/, 'natureza'],
+    [/rua|banco|loja|mercado|onibus|cidade|emprego|entrevista/, 'rua'],
+    [/casa|quarto|familia|banho|roupa|organizar/, 'casa'],
+  ];
+
+  function seta(x1, y1, x2, y2, cor) {
+    const ang = Math.atan2(y2 - y1, x2 - x1), t = 13;
+    const p = a => `${(x2 - t * Math.cos(ang - a)).toFixed(1)},${(y2 - t * Math.sin(ang - a)).toFixed(1)}`;
+    return `<path d="M${x1} ${y1} Q${(x1 + x2) / 2} ${Math.min(y1, y2) - 18} ${x2} ${y2}" fill="none" stroke="${cor || C.ouro}" stroke-width="5" stroke-linecap="round"/>` +
+      `<polygon points="${x2},${y2} ${p(0.45)} ${p(-0.45)}" fill="${cor || C.ouro}"/>`;
+  }
+
+  function detectar(texto, labels) {
+    const t = semAcento(texto);
+    const { cena, alt } = escolher(texto, labels);
+    const objRegra = OBJ_REGRAS.find(([re]) => re.test(t));
+    const cenRegra = CENARIO_REGRAS.find(([re]) => re.test(t));
+    const pose = /fazer|montar|cozinhar|lavar|escrever|desenhar|praticar|consertar|preparar|mexer|apertar|clicar/.test(t) ? 'fazendo'
+      : /ler|leitura|revisar|estudar|livro/.test(t) ? 'lendo'
+      : /por que|entender|duvida|pensar|conceito|ideia/.test(t) ? 'pensando' : 'apontando';
+    return { cena, alt, objeto: objRegra ? objRegra[1] : (OBJ_POR_CENA[cena] || 'estrela'),
+      cenario: cenRegra ? cenRegra[1] : 'padrao', pose };
+  }
+
+  /* SVG combinado: cenário + personagem + cena do tema + objeto + seta + conceitos. */
+  function svgCombinado(ctx) {
+    ctx = ctx || {};
+    const titulo = ctx.titulo || 'este assunto';
+    const labels = (ctx.labels || []).filter(Boolean).slice(0, 3);
+    const det = detectar([titulo, ctx.texto || '', labels.join(' ')].join(' '), labels.length ? labels : [titulo]);
+    const pose = ctx.pose || det.pose;
+    const cenaLabels = labels.length ? labels : [cortaTxt(titulo, 18)];
+    let chips = '', cx = 168;
+    for (const l of labels) {
+      const rotulo = cortaTxt(l, 16), w = Math.min(150, 26 + rotulo.length * 8.2);
+      if (cx + w > 472) break;
+      chips += `<rect x="${cx}" y="192" width="${w}" height="32" rx="16" fill="${C.violeta}"/>` + T(cx + w / 2, 213, rotulo, 14, '#fff');
+      cx += w + 10;
+    }
+    const alt = ctx.alt || `Ilustração de ${titulo}: personagem ${pose} para a cena do tema. ${det.alt}`;
+    return `<svg viewBox="0 0 480 240" role="img" aria-label="${esc(alt)}" xmlns="http://www.w3.org/2000/svg">` +
+      `<title>${esc(cortaTxt(titulo, 80))}</title><rect width="480" height="240" rx="18" fill="${C.fundo}"/>` +
+      CENARIOS[det.cenario]() +
+      `<rect x="150" y="12" width="322" height="162" rx="18" fill="#fff" opacity=".88"/>` +
+      `<g transform="translate(156 16) scale(0.646)">${CENAS[det.cena](cenaLabels)}</g>` +
+      personagem(76, 218, pose, pose === 'fazendo' ? C.acento : C.violeta, 1.02) +
+      seta(116, 128, 148, 100) +
+      `<circle cx="128" cy="186" r="31" fill="#fff" stroke="${C.linha || '#e7dfd0'}" stroke-width="2"/>` +
+      OBJETOS[det.objeto](128, 186, 0.58) + chips + `</svg>`;
+  }
+
+  function combinar(ctx) {
+    ctx = ctx || {};
+    const titulo = ctx.titulo || 'este assunto';
+    const legenda = ctx.legenda || ('Observe o desenho e ligue cada parte ao que foi explicado sobre ' + titulo + '.');
+    return `<figure class="axj-imagem axj-ilustrada" data-axj-ilustrada-figura data-tipo="${esc(ctx.tipo || 'desenhos')}">` +
+      `<div class="axj-imagem-corpo">${svgCombinado(ctx)}` +
+      `<figcaption>${esc(legenda)}<br><small>Ilustração própria do AXJLearn, combinada para este assunto (SVG leve, não é foto).</small></figcaption></div></figure>`;
+  }
+
+  function extrairPassos(texto) {
+    const linhas = String(texto || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+    const numerados = linhas.filter(l => /^(\d+[.)]|[-•*])\s+/.test(l))
+      .map(l => l.replace(/^(\d+[.)]|[-•*])\s+/, ''));
+    if (numerados.length >= 2) return numerados;
+    return String(texto || '').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(s => s.length > 12);
+  }
+  const normPasso = p => typeof p === 'string' ? p
+    : [p && (p.titulo || p.title), p && (p.texto || p.text || p.instruction || p.descricao)].filter(Boolean).join(' — ');
+
+  /* Sequência de desenhos: um quadro por etapa real do conteúdo. */
+  function sequencia(passos, ctx) {
+    ctx = ctx || {};
+    let lista = (passos || []).map(normPasso).map(s => String(s || '').trim()).filter(Boolean);
+    if (lista.length < 2) lista = extrairPassos(ctx.texto || '');
+    if (!lista.length) lista = [ctx.titulo || 'Comece pelo primeiro passo do conteúdo.'];
+    const total = lista.length, mostrarPassos = lista.slice(0, 10);
+    const poses = ['fazendo', 'apontando', 'lendo', 'pensando', 'fazendo', 'celebrando'];
+    const itens = mostrarPassos.map((passo, i) => {
+      const det = detectar((ctx.titulo || '') + ' ' + passo, []);
+      const pose = i === mostrarPassos.length - 1 && total <= 10 ? 'celebrando' : (det.pose === 'apontando' ? poses[i % poses.length] : det.pose);
+      const alt = `Passo ${i + 1} de ${total}: ${cortaTxt(passo, 120)} Desenho: personagem ${pose} com ${det.objeto}.`;
+      const svg = `<svg viewBox="0 0 200 150" role="img" aria-label="${esc(alt)}" xmlns="http://www.w3.org/2000/svg">` +
+        `<rect width="200" height="150" rx="14" fill="${C.fundo}"/><path d="M0 134 H200" stroke="${C.suave}" stroke-width="3" opacity=".35"/>` +
+        personagem(52, 136, pose, [C.violeta, C.acento, C.verde][i % 3], 0.82) +
+        seta(88, 78, 116, 62) + OBJETOS[det.objeto](152, 74, 0.92) +
+        `<circle cx="24" cy="24" r="15" fill="${C.acento}"/>` + T(24, 30, String(i + 1), 16, '#fff') + `</svg>`;
+      return `<li class="axj-seq-passo"><figure>${svg}<figcaption><strong>Passo ${i + 1}.</strong> ${esc(passo)}</figcaption></figure></li>`;
+    }).join('');
+    return `<section class="axj-seq" data-axj-sequencia aria-label="${esc(ctx.tituloSequencia || 'Passo a passo ilustrado')}">` +
+      `<h4>${esc(ctx.tituloSequencia || 'Passo a passo ilustrado')}</h4><ol class="axj-seq-lista">${itens}</ol>` +
+      (total > 10 ? `<p class="sub">Mostrei os 10 primeiros desenhos; os outros ${total - 10} passos continuam no texto, na mesma ordem.</p>` : '') +
+      `<p class="axj-seq-credito"><small>Desenhos próprios do AXJLearn, um para cada etapa real deste conteúdo (SVG leve, não são fotos).</small></p></section>`;
+  }
+
+  const OPCOES_ILUSTRADAS = [
+    ['exemplo', 'Ver exemplo ilustrado'],
+    ['como-faz', 'Mostrar como se faz'],
+    ['passo-a-passo', 'Visualizar passo a passo'],
+    ['desenhos', 'Explicar com desenhos'],
+  ];
+  const contextosIlustrados = new Map();
+  function opcoes(ctx, quais) {
+    ctx = ctx || {};
+    /* ctx.chave estável (ex.: mensagem da AXIA) evita vazar registro a cada re-render */
+    const id = ctx.chave ? 'axj-ilu-' + String(ctx.chave).replace(/[^\w-]/g, '') : 'axj-ilu-' + (++seq);
+    contextosIlustrados.set(id, ctx);
+    if (contextosIlustrados.size > 300) contextosIlustrados.delete(contextosIlustrados.keys().next().value);
+    const lista = OPCOES_ILUSTRADAS.filter(([tipo]) => !quais || quais.includes(tipo));
+    return `<div class="axj-ilustradas" data-axj-ilustradas>
+      <p class="axj-ilustradas-rotulo">Quer ver desenhado? <span>Mesmo já entendendo, pode pedir:</span></p>
+      <div class="axj-ilustradas-botoes" role="group" aria-label="Explicação ilustrada de ${esc(cortaTxt(ctx.titulo || 'este assunto', 60))}">
+      ${lista.map(([tipo, rotulo]) => `<button type="button" class="btn secundario axj-ilustradas-btn" data-axj-ilustrada="${tipo}" data-axj-ilustrada-id="${id}" aria-expanded="false" aria-controls="${id}-saida">${rotulo}</button>`).join('')}
+      </div>
+      <div id="${id}-saida" class="axj-ilustradas-saida" data-axj-ilustrada-saida aria-live="polite" hidden></div>
+    </div>`;
+  }
+  function renderOpcaoIlustrada(tipo, ctx) {
+    const passos = (ctx.passos || []).map(normPasso).filter(Boolean);
+    if (tipo === 'exemplo') {
+      const exemplo = ctx.exemplo || (ctx.exemplos || [])[0] || '';
+      return combinar({ ...ctx, tipo, pose: 'apontando',
+        texto: [ctx.texto || '', exemplo].join(' '),
+        legenda: exemplo ? 'Exemplo desenhado: ' + cortaTxt(exemplo, 240)
+          : 'Exemplo desenhado de ' + (ctx.titulo || 'este assunto') + ': repare na cena, no objeto e nos conceitos marcados.' });
+    }
+    if (tipo === 'como-faz') {
+      if (passos.length >= 2) return sequencia(passos, { ...ctx, tituloSequencia: 'Como se faz: ' + (ctx.titulo || 'passo a passo') });
+      return combinar({ ...ctx, tipo, pose: 'fazendo',
+        legenda: 'Mostrando como se faz ' + (ctx.titulo || '') + ': a personagem faz junto, com o objeto principal em destaque. ' + cortaTxt(ctx.texto || '', 180) });
+    }
+    if (tipo === 'passo-a-passo') return sequencia(passos, ctx);
+    return combinar({ ...ctx, tipo: 'desenhos', pose: 'pensando',
+      legenda: 'Explicação com desenhos de ' + (ctx.titulo || 'este assunto') + ((ctx.labels || []).length
+        ? ': os conceitos ' + ctx.labels.slice(0, 3).join(', ') + ' estão marcados embaixo da cena.' : ': a cena mostra a ideia principal.') });
+  }
+
   document.addEventListener('click', e => {
+    const btnIlustrada = e.target.closest && e.target.closest('[data-axj-ilustrada]');
+    if (btnIlustrada) {
+      const caixa = btnIlustrada.closest('[data-axj-ilustradas]');
+      const saida = caixa && caixa.querySelector('[data-axj-ilustrada-saida]');
+      const ctx = contextosIlustrados.get(btnIlustrada.dataset.axjIlustradaId);
+      if (!saida) return;
+      const tipo = btnIlustrada.dataset.axjIlustrada;
+      const jaAberto = !saida.hidden && saida.dataset.tipoAberto === tipo;
+      caixa.querySelectorAll('[data-axj-ilustrada]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+      if (jaAberto) { saida.hidden = true; saida.innerHTML = ''; delete saida.dataset.tipoAberto; return; }
+      saida.innerHTML = ctx ? renderOpcaoIlustrada(tipo, ctx)
+        : '<p class="sub">Esta explicação ilustrada não está mais nesta tela. Abre o conteúdo de novo pra pedir o desenho.</p>';
+      saida.dataset.tipoAberto = tipo;
+      saida.hidden = false;
+      btnIlustrada.setAttribute('aria-expanded', 'true');
+      return;
+    }
     const alt = e.target.closest && e.target.closest('[data-axj-img-alternar]');
     if (alt) {
       const fig = alt.closest('[data-axj-imagem]');
@@ -247,5 +505,9 @@
       fundo.querySelector('[data-axj-img-fechar]').focus();
     }
   });
-  window.AXJ_IMAGENS = { figura, aula, guia, escolher, CENAS: Object.keys(CENAS) };
+  window.AXJ_ILUSTRADAS = { opcoes, combinar, sequencia, svgCombinado, detectar, extrairPassos,
+    personagem, seta, OPCOES: OPCOES_ILUSTRADAS.map(([id, rotulo]) => ({ id, rotulo })),
+    OBJETOS: Object.keys(OBJETOS), CENARIOS: Object.keys(CENARIOS),
+    POSES: ['apontando', 'pensando', 'fazendo', 'lendo', 'celebrando', 'andando'] };
+  window.AXJ_IMAGENS = { figura, aula, guia, escolher, CENAS: Object.keys(CENAS), ilustradas: window.AXJ_ILUSTRADAS };
 })();

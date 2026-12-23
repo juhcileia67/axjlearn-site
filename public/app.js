@@ -417,7 +417,21 @@ function formatarTexto(texto) {
     .replace(/^[-•] (.+)$/gm, '• $1')
     .replace(/\n/g, '<br>');
 }
-const msgHtml = m => `<div class="msg ${m.role === 'user' ? 'eu' : 'axia'}">${(m.attachments || []).filter(a => a.dataUrl).map(a => `<img class="msg-anexo" src="${a.dataUrl}" alt="Anexo ${esc(a.name || '')}">`).join('')}${formatarTexto(m.content)}${m.limitation ? `<span class="limitacao">${esc(m.limitation)}</span>` : ''}</div>`;
+/* Explicação ilustrada contextual na resposta da AXIA: combina personagem,
+   objeto, cenário e sequência a partir do texto/passos reais da resposta.
+   Fica dentro da conversa (chat completo e bolha), sem seção separada. */
+const ilustradasMsgHtml = m => {
+  if (!window.AXJ_ILUSTRADAS || m.role === 'user' || !m.content || m.content.trim().length < 60) return '';
+  const primeiraFrase = m.content.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/)[0] || 'esta explicação';
+  let hash = 0; for (let i = 0; i < m.content.length; i++) hash = (hash * 31 + m.content.charCodeAt(i)) >>> 0;
+  return window.AXJ_ILUSTRADAS.opcoes({
+    chave: 'msg-' + hash.toString(36),
+    titulo: primeiraFrase.length > 64 ? primeiraFrase.slice(0, 63).trim() + '…' : primeiraFrase,
+    texto: m.content,
+    passos: window.AXJ_ILUSTRADAS.extrairPassos(m.content),
+  });
+};
+const msgHtml = m => `<div class="msg ${m.role === 'user' ? 'eu' : 'axia'}">${(m.attachments || []).filter(a => a.dataUrl).map(a => `<img class="msg-anexo" src="${a.dataUrl}" alt="Anexo ${esc(a.name || '')}">`).join('')}${formatarTexto(m.content)}${m.limitation ? `<span class="limitacao">${esc(m.limitation)}</span>` : ''}${ilustradasMsgHtml(m)}</div>`;
 
 /* ---------- conversas (sincronizadas, com cópia local) ---------- */
 let conversas = [];
@@ -1005,6 +1019,11 @@ const views = {
         : `<p>Essa aula acontece <strong>com a AXIA</strong>: ela explica no seu jeito — lendo, ouvindo, praticando ou conversando — e muda o exemplo se você travar. Em curso ela guia com perguntas e dicas, sem entregar resposta pronta: é assim que aprende de verdade.</p>
            <p>Abre a conversa aqui embaixo ou chama a bolha da AXIA, que fica com você nesta tela.</p>`}
     </div>
+    ${window.AXJ_ILUSTRADAS ? window.AXJ_ILUSTRADAS.opcoes({
+      titulo: aula.titulo,
+      texto: [c.title, modulo.titulo, aula.titulo, aula.conteudo || ''].join(' '),
+      passos: aula.conteudo ? window.AXJ_ILUSTRADAS.extrairPassos(aula.conteudo) : [],
+    }) : ''}
     <div class="acoes" style="margin-top:26px">
       <button class="btn grande" id="aulaAxia">${icone('faisca')} Estudar esta aula com a AXIA</button>
       <button class="btn secundario grande" id="aulaOuvir">${icone('som')} Ouvir a aula</button>

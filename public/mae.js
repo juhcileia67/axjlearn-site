@@ -102,7 +102,30 @@
       );
     };
   }
+  /* Explicações ilustradas contextuais dentro do guia aberto: exemplo,
+     como se faz, passo a passo (um desenho por passo real do guia) e
+     explicação com desenhos — por vontade da pessoa, sem seção separada. */
+  function inserirIlustradasGuia() {
+    if (!window.AXJ_ILUSTRADAS) return;
+    const passosEl = document.querySelector('.aula-corpo ol.passos');
+    if (!passosEl) return;
+    const corpo = passosEl.closest('.aula-corpo');
+    if (!corpo || corpo.querySelector('[data-mae-ilustradas]')) return;
+    const titulo = (corpo.querySelector('h1') || {}).textContent || 'este guia';
+    const area = (corpo.querySelector('.eyebrow') || {}).textContent || '';
+    const passos = [...passosEl.querySelectorAll('.passo-texto')].map(el => el.textContent.trim()).filter(Boolean);
+    if (!passos.length) return;
+    const html = '<div data-mae-ilustradas>' + window.AXJ_ILUSTRADAS.opcoes({
+      titulo: titulo.trim(),
+      texto: [area, titulo, passos.join('. ')].join(' '),
+      passos,
+    }) + '</div>';
+    const imagem = corpo.querySelector('figure.axj-imagem');
+    if (imagem) imagem.insertAdjacentHTML('afterend', html);
+    else passosEl.insertAdjacentHTML('beforebegin', html);
+  }
   function inserir() {
+    inserirIlustradasGuia();
     const busca = document.getElementById('buscaGuia');
     if (!busca || document.getElementById('maeAjuda')) return;
     busca.insertAdjacentHTML('beforebegin', painel());

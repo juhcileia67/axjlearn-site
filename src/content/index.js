@@ -32,6 +32,7 @@ const SPECS = [
   ...require('./cursos-etapa3-portugues-sociologia'),
   ...require('./cursos-etapa3-fisica-quimica'),
   ...require('./cursos-etapa3-biologia-enem'),
+  ...require('./cursos-etapa4-idiomas'),
 ];
 /* Cursos completos de áreas diferentes liberados para validação da qualidade
    antes de expandir o catálogo inteiro. Os demais publicados são minicursos
@@ -72,6 +73,9 @@ const ETAPA_POR_CURSO = {
   'ingles-dia': 4,
   'espanhol-zero': 4,
   'ingles-conversa': 4,
+  'ingles-avancado': 4,
+  'espanhol-intermediario': 4,
+  'espanhol-avancado': 4,
   'dinheiro-controle': 5,
   'culinaria-basica': 5,
   'primeiros-socorros': 5,

@@ -480,7 +480,8 @@
     '<button type="button" class="btn secundario grande" data-p2-nav="fazendo">' + icone('ferramentas') + ' Aprender Fazendo</button>' +
     '<button type="button" class="btn secundario grande" data-p2-nav="trilhas">Trilhas</button></div></div>' +
     '<div class="progresso-linha" style="min-width:min(320px,100%)"><div class="anel" style="--pct:' + prog.pct + '"><div><div><strong>' + prog.pct + '%</strong><br><small>DO CURSO</small></div></div></div>' +
-    '<div><h3>' + prog.feitas + ' de ' + prog.total + ' aulas</h3><p class="sub">Certificado só depois de demonstrar que aprendeu.</p></div></div></header>';
+    '<div><h3>' + prog.feitas + ' de ' + prog.total + ' aulas</h3><p class="sub">Certificado só depois de demonstrar que aprendeu.</p></div></div></header>' +
+    mdIlustradasCursoHtml(curso);
   }
   const mdCursoOriginal = views.curso;
   views.curso = function (id) {
@@ -555,6 +556,33 @@
         ' <button type="button" class="link-seta" data-md-escolher="' + rec.modalidade + '" data-md-curso="' + esc(curso.id) + '">Aceitar</button>' +
         ' <button type="button" class="link-seta" data-md-recusar-rec="' + esc(curso.id) + '">Recusar</button></span>' : '') +
       '</div><div data-md-trocar-area></div>';
+  }
+
+  /* Explicações ilustradas contextuais: dentro do curso/aula, por vontade
+     da pessoa (mesmo já compreendendo) — sem seção separada no menu. */
+  function mdIlustradasCursoHtml(curso) {
+    if (!window.AXJ_ILUSTRADAS) return '';
+    return window.AXJ_ILUSTRADAS.opcoes({
+      titulo: curso.title,
+      texto: [curso.area, curso.desc, lista(curso.objectives).join('. ')].filter(Boolean).join(' '),
+      labels: lista(curso.objectives).map(o => corta(o, 26)),
+      passos: lista(curso.modules).map(m => m.title),
+    }, ['exemplo', 'desenhos', 'passo-a-passo']);
+  }
+  function mdIlustradasAulaHtml(aula, curso) {
+    if (!window.AXJ_ILUSTRADAS) return '';
+    const passos = (aula.project && lista(aula.project.steps).length) ? aula.project.steps
+      : (aula.diagram && lista(aula.diagram.nodes).length)
+        ? aula.diagram.nodes.map(n => [n.label, n.detail].filter(Boolean).join(' — '))
+        : lista(aula.sections).map(s => [s.heading, corta(String(s.body || '').replace(/\s+/g, ' '), 140)].filter(Boolean).join(' — '));
+    return window.AXJ_ILUSTRADAS.opcoes({
+      titulo: aula.title,
+      texto: [curso && curso.title, aula.title, lista(aula.objectives).join('. '),
+        lista(aula.sections).map(s => s.heading).join(' ')].filter(Boolean).join(' '),
+      labels: lista(aula.glossary).map(g => g.term).filter(Boolean),
+      exemplos: lista(aula.examples),
+      passos,
+    });
   }
 
   /* ---------- peças da aula real ---------- */
@@ -785,6 +813,7 @@
     ACOES.map(([id, rotulo]) => '<button type="button" class="md-chip" data-md-acao="' + id + '">' + esc(rotulo) + '</button>').join('') + '</nav>' +
     (mdDados.sozinho[chave] ? '<div class="aviso info" role="status">' + icone('alvo') + ' <strong>Modo tentar sozinho:</strong> dicas e resumo escondidos. Quando quiser, toca em “Explique mais simples” ou chama a AXIA. <button type="button" class="link-seta" data-md-sair-sozinho>Mostrar ajuda de novo</button></div>' : '') +
     (window.AXJ_IMAGENS ? window.AXJ_IMAGENS.aula(aula, curso) : '') +
+    mdIlustradasAulaHtml(aula, curso) +
     mdVersaoHtml(aula, chave) +
     mdCorpoModalidade(principal, aula, curso, chave) +
     extras.map(x => mdExtraCombinado(x, aula, curso, chave)).join('') +

@@ -436,6 +436,15 @@ function artefatoHtml(a) {
       <ul class="estudos-lista">${c.nodes.map(n => `<li><b>${esc(n.label)}</b>${(n.children || []).length ? `<ul>${n.children.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul></div>` : ''}
     ${(c.links || []).length ? `<div class="acoes">${c.links.map(l =>
       `<a class="btn secundario" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ${icone('seta')}</a>`).join('')}</div>` : ''}
+    ${window.AXJ_ILUSTRADAS ? window.AXJ_ILUSTRADAS.opcoes({
+      titulo: a.title,
+      texto: [a.kind, a.title, c.text || '', (c.items || []).join('. ')].join(' '),
+      labels: (c.nodes || []).map(n => n.label).filter(Boolean),
+      passos: (c.items || []).length ? c.items
+        : (c.flashcards || []).length ? c.flashcards.map(f => f.front + ' — ' + f.back)
+        : (c.nodes || []).length ? c.nodes.map(n => [n.label, (n.children || []).join(', ')].filter(Boolean).join(' — '))
+        : (c.questions || []).map(q => q.prompt),
+    }) : ''}
     <div class="acoes">
       <button class="btn secundario" data-est-ouvir-artefato>${icone('som')} Ouvir</button>
       <button class="btn secundario" data-est-conversar-artefato>${icone('faisca')} Continuar com a AXIA</button>
@@ -603,6 +612,12 @@ function estudosMateriais() {
       ${m.file && m.file.stored && /^image\//.test(m.file.mime || '') ? `<img class="estudos-material-img" src="/api/studies/materials/${m.id}/file" alt="${esc(m.title)}" loading="lazy">` : ''}
       ${m.limitation ? `<div class="aviso info">${esc(m.limitation)}</div>` : ''}
       ${m.extractedText ? `<details class="estudos-texto"><summary>Texto guardado (${m.extractedText.length} caracteres)</summary><p>${esc(m.extractedText.slice(0, 4000))}</p></details>` : ''}
+      ${window.AXJ_ILUSTRADAS ? window.AXJ_ILUSTRADAS.opcoes({
+        titulo: m.title,
+        texto: [nomeDisciplina(m.subjectId), m.title, m.description || '', (m.tags || []).join(' '), (m.extractedText || '').slice(0, 1200)].filter(Boolean).join(' '),
+        labels: m.tags || [],
+        passos: m.extractedText ? window.AXJ_ILUSTRADAS.extrairPassos(m.extractedText.slice(0, 2000)) : [],
+      }, m.extractedText ? undefined : ['exemplo', 'desenhos']) : ''}
       <div class="acoes">
         ${m.file && m.file.stored ? `<a class="btn secundario" href="/api/studies/materials/${m.id}/file" target="_blank" rel="noopener">Abrir arquivo</a>` : ''}
         ${m.url ? `<a class="btn secundario" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` : ''}

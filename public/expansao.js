@@ -791,6 +791,15 @@
           '<button type="button" class="exp-chip-link" data-exp-no="' + esc(id) + '">' + esc(nomeNo(id)) + '</button>').join(' ') + '</p>' : '') +
         '<div class="filtros" role="group" aria-label="Mudar estado desta habilidade">' + Object.entries(EXP_STATUS).map(([k, v]) =>
           '<button type="button" data-exp-no-status="' + k + '" data-exp-no-id="' + esc(selecionado.id) + '" class="' + (selecionado.status === k ? 'ativo' : '') + '" aria-pressed="' + (selecionado.status === k) + '">' + v.rotulo + '</button>').join('') + '</div>' +
+        /* Explicação ilustrada contextual da habilidade selecionada no mapa. */
+        (window.AXJ_ILUSTRADAS ? window.AXJ_ILUSTRADAS.opcoes({
+          titulo: selecionado.title,
+          texto: [selecionado.area, selecionado.title, selecionado.desc, selecionado.path].filter(Boolean).join(' '),
+          labels: [selecionado.area, selecionado.path].filter(Boolean),
+          passos: expLista(selecionado.prereqs).map(id => 'Pré-requisito: ' + nomeNo(id))
+            .concat(['Aprender: ' + selecionado.title])
+            .concat(expLista(selecionado.related).map(id => 'Relacionado: ' + nomeNo(id))),
+        }) : '') +
         '<div class="acoes">' +
         (selecionado.courseId ? '<button type="button" class="btn" data-course="' + esc(selecionado.courseId) + '">' + icone('livro') + ' Abrir curso</button>' : '') +
         (selecionado.guideId ? '<button type="button" class="btn" data-guide="' + esc(selecionado.guideId) + '">' + icone('coracao') + ' Abrir guia</button>' : '') +
@@ -889,6 +898,13 @@
         (expLista(i.detalhes).length ? '<ul class="exp-lista">' + i.detalhes.slice(0, 5).map(d => '<li>' + esc(d) + '</li>').join('') + '</ul>' : '') +
         '<div class="barra-progresso" role="img" aria-label="Intensidade ' + (i.level || 1) + ' de 5 — ' + expNivelRadar(i.level) + '"><i style="width:' + (i.level || 1) * 20 + '%"></i></div>' +
         '<p class="sub"><strong>Recomendação:</strong> ' + esc(i.recomendacaoServidor || expRecomendacao(i)) + '</p>' +
+        /* Ver o ponto de atenção desenhado, mesmo já entendendo onde trava. */
+        (window.AXJ_ILUSTRADAS ? window.AXJ_ILUSTRADAS.opcoes({
+          titulo: i.title,
+          texto: [i.area, i.title, i.note, expLista(i.detalhes).join('. ')].filter(Boolean).join(' '),
+          labels: [i.area].filter(Boolean),
+          passos: expLista(i.detalhes),
+        }, ['exemplo', 'desenhos', 'passo-a-passo']) : '') +
         '<div class="acoes">' +
         '<button type="button" class="btn secundario pequeno" data-exp-radar-axia="' + esc(i.id) + '">' + icone('faisca') + ' Estudar com a AXIA</button>' +
         (i.courseId ? '<button type="button" class="btn secundario pequeno" data-course="' + esc(i.courseId) + '">Abrir curso</button>' : '') +

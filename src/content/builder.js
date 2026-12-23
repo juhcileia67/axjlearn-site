@@ -13,7 +13,7 @@
 const crypto = require('crypto');
 const { META_PATTERNS } = require('./anti-meta');
 
-const CONTENT_VERSION = '2026-12-23.7';
+const CONTENT_VERSION = '2026-12-23.8';
 const UPDATED_AT = '2026-12-23';
 const AUTHOR = 'AXJ Creative — conteúdo autoral AXJLearn';
 const OWN_LICENSE = 'Conteúdo próprio AXJLearn (uso dentro da plataforma); referências externas seguem a licença indicada em cada uma';
@@ -66,6 +66,13 @@ const REFERENCES = {
   'cfp': REF('cfp', 'Conselho Federal de Psicologia', 'Conselho Federal de Psicologia', 'CFP', 'https://site.cfp.org.br/', 'referência — sem reutilização presumida', 'só referência/link sobre profissão e cuidado em saúde mental; não substitui atendimento'),
   'cervantes': REF('cervantes', 'Instituto Cervantes — espanhol', 'Instituto Cervantes', 'Instituto Cervantes', 'https://www.cervantes.es/', 'referência — sem reutilização presumida', 'só referência/link de apoio ao estudo do espanhol'),
   'rae': REF('rae', 'Real Academia Española — dicionário', 'Real Academia Española', 'RAE', 'https://dle.rae.es/', 'referência — sem reutilização presumida', 'só consulta/link de dicionário do espanhol'),
+  'rae-dpd': REF('rae-dpd', 'Diccionario panhispánico de dudas', 'Real Academia Española e Asociación de Academias', 'RAE', 'https://www.rae.es/dpd/', 'referência — sem reutilização presumida', 'só consulta/link de dúvidas de gramática e uso do espanhol'),
+  'fundeu': REF('fundeu', 'FundéuRAE — espanhol urgente', 'Fundación del Español Urgente (RAE e Agencia EFE)', 'FundéuRAE', 'https://www.fundeu.es/', 'referência — sem reutilização presumida', 'só consulta/link de uso correto do espanhol'),
+  'cervantes-niveles': REF('cervantes-niveles', 'Instituto Cervantes — níveis e diplomas DELE', 'Instituto Cervantes', 'Instituto Cervantes', 'https://examenes.cervantes.es/es/dele/que-es', 'referência — sem reutilização presumida', 'só referência/link sobre níveis de espanhol; exame oficial é externo e pago à parte'),
+  'british-council': REF('british-council', 'LearnEnglish — British Council', 'British Council', 'British Council', 'https://learnenglish.britishcouncil.org/', 'referência — sem reutilização presumida', 'só referência/link de apoio ao estudo do inglês'),
+  'cambridge-dictionary': REF('cambridge-dictionary', 'Cambridge Dictionary — inglês com pronúncia', 'Cambridge University Press', 'Cambridge Dictionary', 'https://dictionary.cambridge.org/', 'referência — sem reutilização presumida', 'só consulta/link de dicionário e pronúncia do inglês'),
+  'merriam-webster': REF('merriam-webster', 'Merriam-Webster — dicionário de inglês', 'Merriam-Webster', 'Merriam-Webster', 'https://www.merriam-webster.com/', 'referência — sem reutilização presumida', 'só consulta/link de dicionário do inglês'),
+  'cefr': REF('cefr', 'Quadro Europeu Comum de Referência para Línguas (CEFR)', 'Conselho da Europa', 'Council of Europe', 'https://www.coe.int/en/web/common-european-framework-reference-languages', 'referência oficial — sem reutilização presumida', 'só referência/link para classificar nível de idioma com honestidade'),
   'khan-academy': REF('khan-academy', 'Khan Academy — aulas abertas', 'Khan Academy', 'Khan Academy', 'https://pt.khanacademy.org/', 'CC BY-NC-SA (conferir o material)', 'leitura/exercício de apoio por link; reutilização só conforme a licença do item'),
   'google-planilhas': REF('google-planilhas', 'Ajuda do Planilhas Google', 'Google', 'Google — Central de Ajuda', 'https://support.google.com/docs/topic/9054603', 'referência oficial do produto — sem reutilização presumida', 'só referência/link de ajuda oficial'),
   'portal-professor': REF('portal-professor', 'Portal do Professor — MEC', 'Ministério da Educação', 'Governo Federal — MEC', 'http://portaldoprofessor.mec.gov.br/index.html', 'licença por material (conferir cada item)', 'sugestões de aula e mídias de apoio; reutilizar só conforme a licença do item'),

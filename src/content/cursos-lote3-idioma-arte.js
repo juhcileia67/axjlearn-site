@@ -11,7 +11,7 @@ module.exports = [
   ementa: 'Espanhol prático para quem nunca estudou: os sons que mudam tudo (vogais, ll, ñ, j, r), cumprimentos e apresentação, números, dias e horas, ser, estar e tener sem confundir, família, idade e rotina com verbos regulares, gustar, restaurante, compras e preços, cidade, direções e transporte, passado para contar o ontem e o antes, futuro com ir a para planos, hotel, aeroporto, emergência e saúde, e os falsos amigos que enganam brasileiro, fechando com conversa completa. Cada frase vem com tradução e pronúncia aproximada honesta, pensada para ouvido brasileiro.',
   objetivos: ['Pronunciar as vogais e os sons ll, ñ, j e r de um jeito que espanhol entenda', 'Apresentar-se, cumprimentar, dizer números, dias, datas e horas', 'Usar ser, estar e tener na situação certa e falar da família, idade e rotina', 'Pedir comida, comprar com preço e troco, e se localizar na cidade', 'Contar o que aconteceu ontem, como era antes e o que vai fazer amanhã', 'Se virar em hotel, aeroporto e emergência, reconhecendo falsos amigos', 'Manter uma conversa simples do começo ao fim sem traduzir palavra por palavra'],
   pre: ['nenhum — começa do zero', 'um caderno ou o bloco de notas do celular para montar tuas frases'],
-  cargaHoras: 26, refs: ['cervantes', 'rae', 'wikilivros'],
+  cargaHoras: 26, refs: ['cervantes', 'rae', 'rae-dpd', 'cefr', 'wikilivros'],
   keywords: ['espanhol', 'conversação', 'viagem', 'falsos amigos', 'apresentação', 'compras', 'restaurante', 'hotel'],
   modules: [
     M('Sons e apresentação', 'Ouvir e falar os sons do espanhol, apresentar-se e dominar números, dias e horas.', [
