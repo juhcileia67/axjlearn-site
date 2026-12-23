@@ -49,7 +49,7 @@ html[data-theme="escuro"] .axjv-ampliada-caixa{background:#1d1b28;color:#f4f1ea}
    Pausáveis pelo botão; desligadas com reduced-motion e no modo leve. */
 .axjv-anim-flutuar{animation:axjvFlutuar 1.6s ease-in-out 3}
 .axjv-anim-pulo-suave{animation:axjvPulo 1.1s ease-in-out 3}
-.axjv-anim-aceno{transform-origin:34px -94px;animation:axjvAceno 1s ease-in-out 4}
+.axjv-anim-aceno{transform-origin:26px -94px;animation:axjvAceno 1s ease-in-out 4}
 .axjv-anim-bolhas{animation:axjvBolhas 2.2s ease-in-out 3}
 .axjv-anim-brilho{animation:axjvBrilho 1.4s ease-in-out 3}
 .axjv-pausado .axjv-anim-flutuar,.axjv-pausado .axjv-anim-pulo-suave,

@@ -17,7 +17,7 @@
     menta: '#A6E8C7',
     pessego: '#FFB783',
     marfim: '#FCF9F5',
-    pele: '#FFE3C7',
+    pele: '#FFFFFF', /* Axi é branco */
     branco: '#FFFFFF',
     vermelho: '#D64550',
     verde: '#2E9E6B',
@@ -70,80 +70,79 @@
      lavanda com símbolo violeta A/livro, calça azul-noite e
      sapatos claros. Expressão e pose são combináveis.
      ================================================================ */
+  /* Expressões fiéis ao guia: olhos ovais pretos pequenos e sólidos
+     (sem branco/pupila), sem sobrancelha comum, sem nariz, sem blush.
+     Só dúvida/concentração têm os risquinhos inclinados do guia. */
   const EXPRESSOES = {
-    neutra:       { olhar: [0, 0],   sobrancelhas: 'normais', boca: 'sorriso' },
-    curiosidade:  { olhar: [3, -3],  sobrancelhas: 'altas',   boca: 'o',        extra: '?' },
-    duvida:       { olhar: [-3, 0],  sobrancelhas: 'duvida',  boca: 'ondulada', extra: '?' },
-    concentracao: { olhar: [0, 3],   sobrancelhas: 'baixas',  boca: 'reta',     olhos: 'estreitos' },
-    descoberta:   { olhar: [0, -2],  sobrancelhas: 'altas',   boca: 'aberto',   extra: 'brilho', olhos: 'grandes' },
-    alegria:      { olhar: [0, 0],   sobrancelhas: 'altas',   boca: 'aberto',   extra: 'brilho', olhos: 'felizes' },
-    calma:        { olhar: [0, 0],   sobrancelhas: 'suaves',  boca: 'pequeno',  extra: 'folha',  olhos: 'fechados' },
+    neutra:       { boca: 'sorriso' },
+    curiosidade:  { boca: 'o',        extra: 'atencao' },
+    duvida:       { boca: 'ondulada', extra: 'interrogacao', risquinhos: 'duvida' },
+    concentracao: { boca: 'reta',     risquinhos: 'bravos' },
+    descoberta:   { boca: 'aberto',   extra: 'atencao', olhos: 'felizes' },
+    alegria:      { boca: 'aberto',   extra: 'atencao' },
+    calma:        { boca: 'pequeno',  olhos: 'fechados' },
   };
-  /* mãos [direita, esquerda] e cotovelos por pose */
+  /* mãos [direita, esquerda] e cotovelos por pose — corpo curto,
+     braços finos brancos, cabeça grande (~45% da altura). */
   const POSES = {
-    neutra:      { maos: [[50, -54], [-50, -54]], cotovelos: [[46, -76], [-46, -76]] },
-    calma:       { maos: [[46, -50], [-46, -50]], cotovelos: [[44, -74], [-44, -74]] },
-    apontando:   { maos: [[76, -120], [-50, -54]], cotovelos: [[56, -96], [-46, -76]] },
-    pensando:    { maos: [[20, -110], [-8, -64]], cotovelos: [[54, -72], [-48, -72]] },
-    fazendo:     { maos: [[54, -62], [16, -48]], cotovelos: [[52, -84], [-34, -66]] },
-    lavando:     { maos: [[52, -58], [14, -46]], cotovelos: [[54, -82], [-32, -64]] },
-    lendo:       { maos: [[32, -64], [-32, -64]], cotovelos: [[50, -78], [-50, -78]], livro: true },
-    segurando:   { maos: [[24, -68], [-24, -68]], cotovelos: [[50, -80], [-50, -80]] },
-    escrevendo:  { maos: [[46, -62], [-36, -58]], cotovelos: [[52, -82], [-50, -76]], lapis: true },
-    contando:    { maos: [[58, -106], [-50, -54]], cotovelos: [[54, -84], [-46, -76]], dedos: true },
-    observando:  { maos: [[34, -172], [-50, -54]], cotovelos: [[58, -120], [-46, -76]] },
-    acenando:    { maos: [[66, -152], [-50, -54]], cotovelos: [[56, -112], [-46, -76]], aceno: true },
-    celebrando:  { maos: [[64, -142], [-64, -142]], cotovelos: [[54, -106], [-54, -106]] },
-    andando:     { maos: [[54, -60], [-54, -80]], cotovelos: [[48, -80], [-48, -92]], pernas: 'passo' },
-    correndo:    { maos: [[48, -84], [-44, -62]], cotovelos: [[56, -70], [-54, -84]], pernas: 'corrida', inclinacao: -6 },
-    pulando:     { maos: [[66, -138], [-66, -138]], cotovelos: [[54, -104], [-54, -104]], pernas: 'pulo', salto: -20 },
-    descansando: { maos: [[44, -48], [-44, -48]], cotovelos: [[42, -72], [-42, -72]] },
+    neutra:      { maos: [[44, -58], [-44, -58]], cotovelos: [[40, -78], [-40, -78]] },
+    calma:       { maos: [[42, -52], [-42, -52]], cotovelos: [[40, -74], [-40, -74]] },
+    apontando:   { maos: [[68, -112], [-44, -58]], cotovelos: [[50, -92], [-40, -78]], dedo: true },
+    pensando:    { maos: [[20, -101], [-44, -58]], cotovelos: [[48, -74], [-40, -78]] },
+    fazendo:     { maos: [[40, -66], [6, -56]], cotovelos: [[46, -84], [-36, -72]] },
+    lavando:     { maos: [[26, -54], [-26, -54]], cotovelos: [[54, -76], [-54, -76]], bacia: true },
+    lendo:       { maos: [[34, -64], [-34, -64]], cotovelos: [[46, -78], [-46, -78]], livro: true },
+    segurando:   { maos: [[30, -70], [-30, -70]], cotovelos: [[46, -80], [-46, -80]] },
+    metades:     { maos: [[62, -84], [-62, -84]], cotovelos: [[46, -70], [-46, -70]], metades: true },
+    escrevendo:  { maos: [[42, -62], [-30, -58]], cotovelos: [[48, -80], [-44, -74]], lapis: true },
+    contando:    { maos: [[52, -102], [-44, -58]], cotovelos: [[48, -82], [-40, -78]], dedos: true },
+    observando:  { maos: [[28, -166], [-44, -58]], cotovelos: [[54, -116], [-40, -78]] },
+    acenando:    { maos: [[64, -146], [-44, -58]], cotovelos: [[48, -104], [-40, -78]], aceno: true, dedos: true },
+    celebrando:  { maos: [[58, -138], [-58, -138]], cotovelos: [[48, -104], [-48, -104]], dedos: true },
+    andando:     { maos: [[46, -60], [-46, -78]], cotovelos: [[42, -80], [-44, -92]], pernas: 'passo' },
+    correndo:    { maos: [[52, -96], [-48, -70]], cotovelos: [[34, -74], [-40, -92]], pernas: 'corrida', inclinacao: 5 },
+    pulando:     { maos: [[58, -136], [-58, -136]], cotovelos: [[48, -102], [-48, -102]], pernas: 'pulo', salto: -30, dedos: true },
+    descansando: { maos: [[40, -48], [-40, -48]], cotovelos: [[40, -70], [-40, -70]] },
   };
+
+  /* risquinhos de atenção/movimento do guia (3 tracinhos) */
+  const risquinhos = (x, y, espelho) => {
+    const s = espelho ? -1 : 1;
+    return `<path d="M${x} ${y} l${7 * s} -9 M${x + 11 * s} ${y + 5} l${10 * s} -5 M${x + 13 * s} ${y + 15} l${11 * s} -1" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
+  };
+  /* símbolo oficial no peito: livro aberto estilizado em A, violeta */
+  const simboloLivro = (x, y, s) =>
+    `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -16 C-4 -10 -10 -9 -15 -11 L-15 13 C-9 9 -4 9 0 14 C4 9 9 9 15 13 L15 -11 C10 -9 4 -10 0 -16Z" fill="${PALETA.violeta}" stroke="${PALETA.violeta}" stroke-width="3" stroke-linejoin="round"/><path d="M0 -13 V11" stroke="${PALETA.lavanda}" stroke-width="2.6" stroke-linecap="round"/></g>`;
 
   function rostoAxi(expressao) {
     const e = EXPRESSOES[expressao] || EXPRESSOES.neutra;
-    const [gx, gy] = e.olhar;
     let olhos = '';
-    for (const sx of [-17, 17]) {
-      if (e.olhos === 'fechados' || e.olhos === 'felizes') {
-        olhos += `<path d="M${sx - 9} -146 Q${sx} ${e.olhos === 'felizes' ? -158 : -138} ${sx + 9} -146" fill="none" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/>`;
+    for (const sx of [-15, 15]) {
+      if (e.olhos === 'felizes') {
+        olhos += `<path d="M${sx - 8} -141 Q${sx} -151 ${sx + 8} -141" fill="none" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/>`;
+      } else if (e.olhos === 'fechados') {
+        olhos += `<path d="M${sx - 8} -144 Q${sx} -137 ${sx + 8} -144" fill="none" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/>`;
       } else {
-        const ry = e.olhos === 'estreitos' ? 7 : e.olhos === 'grandes' ? 15 : 13;
-        olhos += `<ellipse cx="${sx}" cy="-146" rx="9.5" ry="${ry}" fill="#fff" stroke="${INK}" stroke-width="3.5"/>` +
-          `<circle cx="${sx + gx}" cy="${-146 + gy}" r="4.6" fill="${INK}"/>` +
-          `<circle cx="${sx + gx + 1.8}" cy="${-148 + gy}" r="1.7" fill="#fff"/>`;
+        olhos += `<ellipse cx="${sx}" cy="-144" rx="3.6" ry="5.4" fill="${INK}"/>`;
       }
     }
-    const sobr = {
-      normais: 'M-27 -166 Q-17 -171 -7 -166 M7 -166 Q17 -171 27 -166',
-      suaves: 'M-27 -164 Q-17 -168 -7 -164 M7 -164 Q17 -168 27 -164',
-      altas: 'M-27 -170 Q-17 -176 -7 -170 M7 -170 Q17 -176 27 -170',
-      duvida: 'M-27 -171 Q-17 -177 -7 -171 M7 -163 Q17 -166 27 -162',
-      baixas: 'M-27 -163 L-7 -168 M27 -163 L7 -168',
-    }[e.sobrancelhas] || '';
+    let risq = '';
+    if (e.risquinhos === 'bravos')
+      risq = `<path d="M-25 -161 L-7 -154 M25 -161 L7 -154" fill="none" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/>`;
+    if (e.risquinhos === 'duvida')
+      risq = `<path d="M-25 -158 Q-15 -164 -6 -159 M7 -162 Q16 -165 24 -160" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
     const boca = {
-      sorriso: `<path d="M-10 -122 Q0 -113 10 -122" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
+      sorriso: `<path d="M-9 -122 Q0 -114 9 -122" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
       pequeno: `<path d="M-7 -121 Q0 -116 7 -121" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
-      o: `<ellipse cx="0" cy="-119" rx="6" ry="7.5" fill="${INK}"/>`,
-      aberto: `<path d="M-12 -124 Q0 -104 12 -124 Q0 -118 -12 -124Z" fill="${INK}"/>` +
-        `<path d="M-7 -115 Q0 -109 7 -115 Q0 -112 -7 -115Z" fill="${PALETA.rosa}"/>`,
-      reta: `<path d="M-8 -120 H8" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
-      ondulada: `<path d="M-10 -120 Q-5 -125 0 -120 Q5 -115 10 -120" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
+      o: `<ellipse cx="3" cy="-119" rx="3.6" ry="4.8" fill="${INK}"/>`,
+      aberto: `<path d="M-11 -125 Q0 -104 11 -125 Q0 -117 -11 -125Z" fill="${INK}"/>`,
+      reta: `<path d="M-6 -119 H6" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
+      ondulada: `<path d="M-9 -120 Q-4 -125 1 -120 Q6 -115 10 -120" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
     }[e.boca] || '';
     let extra = '';
-    if (e.extra === '?') extra = T(58, -178, '?', 34, PALETA.violeta, 800);
-    if (e.extra === 'brilho') extra =
-      `<path d="M52 -186 l3.5 9 9 3.5 -9 3.5 -3.5 9 -3.5 -9 -9 -3.5 9 -3.5Z" fill="${PALETA.amarelo}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
-      `<path d="M-58 -168 l2.5 6.5 6.5 2.5 -6.5 2.5 -2.5 6.5 -2.5 -6.5 -6.5 -2.5 6.5 -2.5Z" fill="${PALETA.menta}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>`;
-    if (e.extra === 'folha') extra =
-      `<path d="M48 -184 C62 -196 74 -194 76 -192 C74 -178 62 -170 50 -172 C46 -176 46 -180 48 -184Z" fill="${PALETA.menta}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>` +
-      `<path d="M50 -174 C58 -182 66 -188 74 -191" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>`;
-    return `<ellipse cx="-31" cy="-128" rx="9" ry="6" fill="${PALETA.pessego}" opacity=".85"/>` +
-      `<ellipse cx="31" cy="-128" rx="9" ry="6" fill="${PALETA.pessego}" opacity=".85"/>` +
-      `<path d="${sobr}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` +
-      olhos +
-      `<path d="M-2 -134 Q1 -131 4 -134" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>` +
-      boca + extra;
+    if (e.extra === 'interrogacao') extra = T(57, -168, '?', 32, PALETA.violeta, 800);
+    if (e.extra === 'atencao') extra = risquinhos(50, -172);
+    return risq + olhos + boca + extra;
   }
 
   function axi(x, y, opcoes) {
@@ -153,109 +152,137 @@
     const escala = num(o.escala, 0.3, 2, 1);
     const salto = pose.salto || 0;
     const anim = o.animacao && o.animacao !== 'nenhuma' ? ` class="axjv-anim-${esc(o.animacao)}"` : '';
-    /* pernas: calça azul-noite com contorno, sapatos claros */
-    const perna = (d) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="27" stroke-linecap="round"/>` +
-      `<path d="${d}" fill="none" stroke="${INK}" stroke-width="19" stroke-linecap="round"/>`;
-    const sapato = (sx, sy) => `<g transform="translate(${sx} ${sy})">` +
-      `<path d="M-17 0 Q-18 -13 -4 -14 L12 -14 Q20 -13 20 -4 Q20 1 14 1 L-12 1 Q-17 1 -17 0Z" fill="${PALETA.marfim}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>` +
-      `<path d="M-16 -6 H19" stroke="${PALETA.violeta}" stroke-width="4" stroke-linecap="round"/></g>`;
+    /* calça azul-noite: pernas curtas e retas; sapatos brancos ovais com sola */
+    const sapato = (sx, sy, rot) => `<g transform="translate(${sx} ${sy}) rotate(${rot || 0})">` +
+      `<path d="M-16 -1 Q-17 -13 -5 -14 L9 -14 Q17 -13 17 -5 Q17 1 10 1 L-10 1 Q-16 1 -16 -1Z" fill="#fff" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>` +
+      `<path d="M-15 -5 H16" stroke="${INK}" stroke-width="3" stroke-linecap="round"/></g>`;
+    const pernaSolta = d => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>`;
     let pernas, sapatos;
     if (pose.pernas === 'passo') {
-      pernas = perna('M-13 -52 L-30 -26 L-34 -12') + perna('M13 -52 L28 -34 L40 -14');
-      sapatos = sapato(-34, -2) + sapato(42, -4);
+      pernas = pernaSolta('M-12 -50 L-28 -28 L-32 -13') + pernaSolta('M12 -50 L27 -32 L38 -14');
+      sapatos = sapato(-30, -2) + sapato(42, -4);
     } else if (pose.pernas === 'corrida') {
-      pernas = perna('M-13 -52 L-38 -34 L-52 -40') + perna('M13 -52 L34 -30 L30 -10');
-      sapatos = sapato(-56, -32) + sapato(32, -2);
+      /* perna da frente dobrada, perna de trás esticada pra trás */
+      pernas = pernaSolta('M-10 -50 L-40 -34 L-62 -38') + pernaSolta('M12 -50 L38 -36 L29 -13');
+      sapatos = sapato(-70, -32, -24) + sapato(33, -3, 6);
     } else if (pose.pernas === 'pulo') {
-      pernas = perna('M-13 -52 L-26 -34 L-18 -16') + perna('M13 -52 L26 -34 L18 -16');
-      sapatos = sapato(-18, -6) + sapato(20, -6);
+      pernas = pernaSolta('M-12 -50 L-27 -35 L-19 -18') + pernaSolta('M12 -50 L27 -35 L19 -18');
+      sapatos = sapato(-18, -7) + sapato(21, -7);
     } else {
-      pernas = perna('M-14 -52 L-16 -14') + perna('M14 -52 L16 -14');
-      sapatos = sapato(-16, -2) + sapato(18, -2);
+      pernas = `<path d="M-27 -52 H27 L25 -13 H5 L0 -34 L-5 -13 H-25Z" fill="${INK}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`;
+      sapatos = sapato(-15, -1) + sapato(16, -1);
     }
-    /* braços: manga lavanda + mão redonda */
-    const braco = (lado) => {
-      const ombro = lado === 0 ? [34, -94] : [-34, -94];
+    /* braços finos brancos com contorno; mãos redondas brancas */
+    const braco = lado => {
+      const ombro = lado === 0 ? [26, -94] : [-26, -94];
       const [cx, cy] = pose.cotovelos[lado], [mx, my] = pose.maos[lado];
-      const d = `M${ombro[0]} ${ombro[1]} Q${cx} ${cy} ${mx} ${my}`;
+      const d = `M${ombro[0]} ${ombro[1]} L${cx} ${cy} L${mx} ${my}`;
       const classe = pose.aceno && lado === 0 ? ' class="axjv-anim-aceno"' : '';
-      return `<g${classe}><path d="${d}" fill="none" stroke="${INK}" stroke-width="24" stroke-linecap="round"/>` +
-        `<path d="${d}" fill="none" stroke="${PALETA.lavanda}" stroke-width="16" stroke-linecap="round"/>` +
-        `<circle cx="${mx}" cy="${my}" r="11.5" fill="${PALETA.pele}" stroke="${INK}" stroke-width="4.5"/>` +
-        (pose.dedos && lado === 0
-          ? [[-7, -13], [0, -16], [7, -13]].map(([dx, dy]) =>
-              `<path d="M${mx + dx * 0.6} ${my - 8} L${mx + dx} ${my + dy}" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`).join('')
-          : '') + '</g>';
+      return `<g${classe}><path d="${d}" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>` +
+        `<path d="${d}" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></g>`;
     };
-    const livroMaos = pose.livro
-      ? `<g transform="translate(0 -72)"><path d="M-36 -16 Q-18 -24 0 -16 Q18 -24 36 -16 V20 Q18 12 0 20 Q-18 12 -36 20Z" fill="#fff" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>` +
-        `<path d="M0 -16 V20" stroke="${PALETA.violeta}" stroke-width="3.5"/>` +
-        `<path d="M-27 -6 H-8 M-27 3 H-8 M8 -6 H27 M8 3 H27" stroke="${PALETA.cinza}" stroke-width="3.5" stroke-linecap="round"/></g>` : '';
-    const lapisMao = pose.lapis
-      ? `<g transform="translate(46 -62) rotate(38)"><rect x="-4" y="-26" width="8" height="26" rx="3" fill="${PALETA.amarelo}" stroke="${INK}" stroke-width="3"/>` +
-        `<path d="M-4 0 L0 10 L4 0Z" fill="${PALETA.pele}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></g>` : '';
-    return `<g transform="translate(${num(x, -200, 900, 0)} ${num(y, -200, 700, 0)}) scale(${escala})" data-axjv-axi data-expressao="${esc(EXPRESSOES[o.expressao] ? o.expressao : 'neutra')}" data-pose="${poseNome}">` +
-      `<ellipse cx="0" cy="4" rx="46" ry="8" fill="${INK}" opacity=".12"/>` +
+    const mao = lado => {
+      const [mx, my] = pose.maos[lado];
+      let dedos = '';
+      if ((pose.dedos && (lado === 0 || poseNome !== 'contando')) || (pose.dedo && lado === 0)) {
+        dedos = [[-10, -17], [0, -19], [10, -17]].map(([dx, dy]) =>
+          `<path d="M${mx + dx * 0.55} ${my - 9} L${mx + dx} ${my + dy}" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`).join('');
+      }
+      return dedos + `<circle cx="${mx}" cy="${my}" r="11.5" fill="#fff" stroke="${INK}" stroke-width="4"/>`;
+    };
+    /* extras da pose, no mesmo traço limpo */
+    let frente = '', movimento = '';
+    if (pose.livro) {
+      frente = `<g transform="translate(0 -68)"><path d="M-34 -14 Q-17 -22 0 -14 Q17 -22 34 -14 V18 Q17 10 0 18 Q-17 10 -34 18Z" fill="#fff" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>` +
+        `<path d="M0 -14 V18" stroke="${PALETA.violeta}" stroke-width="3.5"/>` +
+        `<path d="M-25 -5 H-8 M-25 4 H-8 M8 -5 H25 M8 4 H25" stroke="${PALETA.cinza}" stroke-width="3.5" stroke-linecap="round"/></g>`;
+    }
+    if (pose.lapis) {
+      frente = `<g transform="translate(42 -62) rotate(38)"><rect x="-4" y="-26" width="8" height="26" rx="3" fill="${PALETA.amarelo}" stroke="${INK}" stroke-width="3"/>` +
+        `<path d="M-4 0 L0 10 L4 0Z" fill="${PALETA.pessego}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></g>`;
+    }
+    if (pose.bacia) {
+      /* Axi atrás da bacia menta grande: camiseta pêssego dentro, espuma branca */
+      frente = `<path d="M-84 -44 H84 L69 -5 Q66 4 52 4 H-52 Q-66 4 -69 -5Z" fill="${PALETA.menta}" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>` +
+        `<ellipse cx="0" cy="-44" rx="84" ry="13" fill="#E9FBF1" stroke="${INK}" stroke-width="4.5"/>` +
+        `<path d="M-48 -46 Q-38 -68 0 -68 Q38 -68 48 -46 Q22 -37 0 -37 Q-22 -37 -48 -46Z" fill="${PALETA.pessego}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>` +
+        `<path d="M-13 -62 Q0 -55 13 -62" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>` +
+        [[-72, -50, 9], [72, -50, 9]].map(([bx, by, r]) =>
+          `<circle cx="${bx}" cy="${by}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="3.5"/>`).join('');
+    }
+    if (pose.metades) {
+      const metade = hx => `<g transform="translate(${hx} -112)"><circle r="27" fill="#F59A3C" stroke="${INK}" stroke-width="4"/>` +
+        `<circle r="21" fill="#FFC978"/>` +
+        [0, 45, 90, 135, 180, 225, 270, 315].map(a => { const r = a * Math.PI / 180;
+          return `<path d="M0 0 L${(20 * Math.cos(r)).toFixed(1)} ${(20 * Math.sin(r)).toFixed(1)}" stroke="#FFF3E0" stroke-width="4"/>`; }).join('') +
+        `<circle r="4" fill="#FFF3E0"/></g>`;
+      frente = metade(-64) + metade(64) + risquinhos(-96, -146, true) + risquinhos(84, -146);
+    }
+    if (poseNome === 'correndo') movimento = risquinhos(-104, -104, true);
+    if (poseNome === 'pulando' || poseNome === 'celebrando') movimento = risquinhos(66, -166);
+    if (pose.aceno) movimento = risquinhos(82, -172);
+    const maosFrente = pose.metades ? mao(1) + mao(0) + frente : frente + mao(1) + mao(0);
+    return `<g transform="translate(${num(x, -200, 900, 0)} ${num(y, -200, 700, 0)}) scale(${escala})" data-axjv-axi="1" data-expressao="${esc(EXPRESSOES[o.expressao] ? o.expressao : 'neutra')}" data-pose="${poseNome}">` +
       `<g${anim}><g transform="translate(0 ${salto}) rotate(${pose.inclinacao || 0})">` +
-      pernas + sapatos +
-      /* torso: camiseta lavanda */
-      `<path d="M-38 -104 Q0 -114 38 -104 L42 -52 Q42 -42 30 -42 L-30 -42 Q-42 -42 -42 -52Z" fill="${PALETA.lavanda}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>` +
-      /* símbolo violeta A/livro no peito */
-      `<path d="M-13 -66 L0 -90 L13 -66 M-8 -74 H8" fill="none" stroke="${PALETA.violeta}" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>` +
-      `<path d="M-16 -60 Q-8 -65 0 -60 Q8 -65 16 -60 V-50 Q8 -55 0 -50 Q-8 -55 -16 -50Z" fill="#fff" stroke="${PALETA.violeta}" stroke-width="3.5" stroke-linejoin="round"/>` +
-      /* cabeça redonda + 3 fios */
-      `<circle cx="0" cy="-146" r="47" fill="${PALETA.pele}" stroke="${INK}" stroke-width="5.5"/>` +
-      `<path d="M-16 -188 C-20 -202 -30 -206 -38 -204 M0 -193 C0 -208 -6 -214 -14 -216 M16 -188 C20 -202 30 -206 38 -204" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>` +
-      rostoAxi(o.expressao) + braco(1) + braco(0) + livroMaos + lapisMao +
+      movimento + pernas + sapatos + braco(1) + braco(0) +
+      /* camiseta lavanda trapézio com mangas curtas */
+      `<path d="M-27 -100 L-50 -87 L-43 -66 L-28 -72Z" fill="${PALETA.lavanda}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>` +
+      `<path d="M27 -100 L50 -87 L43 -66 L28 -72Z" fill="${PALETA.lavanda}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>` +
+      `<path d="M-27 -101 Q0 -108 27 -101 L33 -52 Q33 -45 25 -45 L-25 -45 Q-33 -45 -33 -52Z" fill="${PALETA.lavanda}" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>` +
+      `<path d="M-11 -104 Q0 -97 11 -104" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>` +
+      simboloLivro(0, -74, 1) +
+      /* cabeça círculo grande branca + 3 fios curtos inclinados */
+      `<circle cx="0" cy="-146" r="47" fill="#fff" stroke="${INK}" stroke-width="4.5"/>` +
+      `<path d="M-18 -188 C-20 -198 -26 -203 -33 -202 M-6 -192 C-7 -203 -13 -209 -20 -209 M7 -192 C7 -202 2 -208 -5 -210" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` +
+      rostoAxi(o.expressao) + maosFrente +
       `</g></g></g>`;
   }
 
   /* ================================================================
      OBJETOS — centrados em (0,0), caixa ≈ 96×96, mesmo contorno.
      ================================================================ */
-  const cont = `stroke="${INK}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"`;
+  const cont = `stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"`;
   const OBJETOS = {
-    camiseta: c => `<path d="M-16 -38 Q0 -28 16 -38 L42 -20 L28 2 L20 -4 V40 H-20 V-4 L-28 2 L-42 -20Z" fill="${c || PALETA.menta}" ${cont}/>`,
+    camiseta: c => `<path d="M-15 -36 Q0 -27 15 -36 L40 -20 L27 1 L19 -4 V38 H-19 V-4 L-27 1 L-40 -20Z" fill="${c || PALETA.pessego}" ${cont}/><path d="M-15 -36 Q0 -27 15 -36" fill="none" stroke="${INK}" stroke-width="3.5"/>`,
     meia: c => `<path d="M-14 -40 H16 V6 Q16 16 26 24 Q38 34 30 44 Q22 52 8 46 L-14 34Z" fill="${c || PALETA.rosa}" ${cont}/><path d="M-14 -28 H16 M-14 -18 H16" stroke="#fff" stroke-width="5"/>`,
     toalha: c => `<rect x="-34" y="-40" width="68" height="82" rx="8" fill="${c || PALETA.azul}" ${cont}/><path d="M-34 -22 H34 M-34 24 H34" stroke="#fff" stroke-width="6" opacity=".7"/>`,
-    bacia: c => `<path d="M-46 -12 H46 L36 34 Q34 42 24 42 H-24 Q-34 42 -36 34Z" fill="${c || PALETA.azul}" ${cont}/><ellipse cx="0" cy="-12" rx="46" ry="11" fill="#BFE3F2" ${cont}/>` +
-      [[-26, -20, 9], [-4, -26, 12], [20, -20, 8], [34, -14, 6]].map(([x, y, r]) =>
-        `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".92" stroke="${INK}" stroke-width="3"/>`).join(''),
+    bacia: c => `<path d="M-48 -10 H48 L38 34 Q36 42 26 42 H-26 Q-36 42 -38 34Z" fill="${c || PALETA.menta}" ${cont}/><ellipse cx="0" cy="-10" rx="48" ry="11" fill="#E9FBF1" ${cont}/>` +
+      [[-28, -18, 9], [26, -19, 8]].map(([x, y, r]) =>
+        `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="3.5"/>`).join(''),
     balde: c => `<path d="M-34 -28 H34 L27 42 H-27Z" fill="${c || PALETA.violeta}" ${cont}/><path d="M-34 -28 Q0 -58 34 -28" fill="none" ${cont}/><ellipse cx="0" cy="-28" rx="34" ry="8" fill="#BFE3F2" ${cont}/>`,
-    sabao: c => `<rect x="-38" y="-16" width="76" height="36" rx="17" fill="${c || PALETA.menta}" ${cont}/>` +
-      [[-20, -28, 8], [2, -36, 11], [24, -27, 7]].map(([x, y, r]) =>
-        `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".95" stroke="${INK}" stroke-width="3"/>`).join('') +
+    sabao: c => `<rect x="-36" y="-14" width="72" height="34" rx="16" fill="${c || PALETA.menta}" ${cont}/>` +
+      [[-18, -26, 8], [8, -32, 10], [26, -24, 7]].map(([x, y, r]) =>
+        `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="3.5"/>`).join('') +
       T(0, 8, 'sabão', 15, INK, 700),
-    bolhas: () => [[-28, 18, 13], [-6, -6, 18], [22, 12, 12], [8, -34, 9], [-34, -22, 8]].map(([x, y, r]) =>
-      `<circle cx="${x}" cy="${y}" r="${r}" fill="#DFF3FB" opacity=".85" stroke="${INK}" stroke-width="3.5"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.35}" r="${Math.max(2.5, r * 0.22)}" fill="#fff"/>`).join(''),
-    torneira: c => `<path d="M-38 42 V-22 Q-38 -38 -20 -38 H18 Q34 -38 34 -22 V-6" fill="none" stroke="${c || PALETA.cinza}" stroke-width="17" stroke-linecap="round"/>` +
-      `<path d="M-38 42 V-22 Q-38 -38 -20 -38 H18 Q34 -38 34 -22 V-6" fill="none" ${cont} stroke-width="3" opacity=".35"/>` +
-      `<rect x="-16" y="-50" width="34" height="12" rx="6" fill="${PALETA.vermelho}" ${cont}/>` +
-      `<path d="M34 4 C34 4 22 20 22 30 a12 10 0 0 0 24 0 C46 20 34 4 34 4Z" fill="#7FC8E8" ${cont}/>`,
+    bolhas: () => [[-24, 14, 12], [4, -8, 16], [28, 16, 10]].map(([x, y, r]) =>
+      `<circle cx="${x}" cy="${y}" r="${r}" fill="#EAF7FE" stroke="${INK}" stroke-width="3.5"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.35}" r="${Math.max(2.5, r * 0.2)}" fill="#fff"/>`).join(''),
+    torneira: c => `<path d="M-36 42 V-20 Q-36 -36 -18 -36 H16 Q32 -36 32 -20 V-8" fill="none" stroke="${INK}" stroke-width="15" stroke-linecap="round"/>` +
+      `<path d="M-36 42 V-20 Q-36 -36 -18 -36 H16 Q32 -36 32 -20 V-8" fill="none" stroke="${c || '#D8DEEA'}" stroke-width="7" stroke-linecap="round"/>` +
+      `<rect x="-14" y="-50" width="32" height="11" rx="5.5" fill="${PALETA.vermelho}" ${cont}/>` +
+      `<path d="M32 2 C32 2 21 17 21 26 a11 9 0 0 0 22 0 C43 17 32 2 32 2Z" fill="#A8DCF2" ${cont}/>`,
     gota: c => `<path d="M0 -44 C0 -44 -32 -8 -32 14 a32 27 0 0 0 64 0 C32 -8 0 -44 0 -44Z" fill="${c || '#7FC8E8'}" ${cont}/><circle cx="-11" cy="14" r="7" fill="#fff" opacity=".85"/>`,
-    varal: c => `<path d="M-48 -34 Q0 -22 48 -34" fill="none" ${cont}/>` +
-      `<path d="M-34 -30 L-20 -22 L-26 -6 L-20 -9 V22 H-42 V-9 L-36 -6Z" fill="${c || PALETA.menta}" ${cont}/>` +
-      `<path d="M8 -27 h26 v34 q-13 8 -26 0Z" fill="${PALETA.pessego}" ${cont}/>` +
-      `<circle cx="-31" cy="-31" r="4" fill="${PALETA.amarelo}" ${cont}/><circle cx="21" cy="-28" r="4" fill="${PALETA.amarelo}" ${cont}/>`,
+    varal: c => `<path d="M-48 -34 Q0 -24 48 -34" fill="none" ${cont}/>` +
+      `<path d="M-36 -31 L-22 -24 L-27 -9 L-21 -12 V20 H-41 V-12 L-35 -9Z" fill="${c || PALETA.pessego}" ${cont}/>` +
+      `<path d="M10 -28 h24 v32 q-12 7 -24 0Z" fill="${PALETA.menta}" ${cont}/>` +
+      `<circle cx="-31" cy="-32" r="4" fill="${PALETA.amarelo}" ${cont}/><circle cx="22" cy="-29" r="4" fill="${PALETA.amarelo}" ${cont}/>`,
     cabide: c => `<path d="M0 -30 a10 10 0 1 1 10 10" fill="none" ${cont}/><path d="M0 -20 L-44 14 Q-48 20 -40 20 H40 Q48 20 44 14Z" fill="${c || PALETA.violeta}" ${cont}/>`,
-    bola: c => `<circle r="40" fill="${c || PALETA.vermelho}" ${cont}/><path d="M-40 0 Q0 -22 40 0 M-28 -29 Q0 6 28 -29 M-28 29 Q0 -6 28 29" fill="none" stroke="#fff" stroke-width="6"/>`,
-    banana: c => `<path d="M-30 -34 Q-34 22 26 40 Q38 43 40 32 Q41 22 28 20 Q-12 12 -14 -30 Q-14 -42 -24 -42 Q-30 -42 -30 -34Z" fill="${c || PALETA.amarelo}" ${cont}/><path d="M-22 -30 Q-20 8 24 30" fill="none" stroke="${INK}" stroke-width="3.5" opacity=".4"/>`,
+    bola: c => `<circle r="40" fill="${c || '#fff'}" ${cont}/><path d="M-40 0 Q0 -20 40 0 M-27 -30 Q0 4 27 -30 M-27 30 Q0 -4 27 30" fill="none" stroke="${PALETA.vermelho}" stroke-width="5"/>`,
+    banana: c => `<path d="M-28 -34 Q-32 20 24 38 Q37 41 39 31 Q40 21 27 19 Q-11 11 -13 -29 Q-13 -41 -22 -41 Q-28 -41 -28 -34Z" fill="${c || PALETA.amarelo}" ${cont}/>`,
     bicicleta: c => `<circle cx="-30" cy="24" r="19" fill="none" ${cont}/><circle cx="32" cy="24" r="19" fill="none" ${cont}/>` +
-      `<path d="M-30 24 L-8 -14 H22 L32 24 L-2 24 L-8 -14 M22 -14 L14 -30 M4 -30 H20 M-18 -26 H-2" fill="none" stroke="${c || PALETA.violeta}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`,
+      `<path d="M-30 24 L-8 -13 H21 L32 24 L-2 24 L-8 -13 M21 -13 L13 -29 M3 -29 H19 M-19 -25 H-3" fill="none" stroke="${c || PALETA.violeta}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`,
     barco: c => `<path d="M0 -44 V14 M0 -44 L34 10 H0 M0 -32 L-26 10 H0" fill="${c || PALETA.menta}" ${cont}/><path d="M-42 22 H44 L32 44 H-28Z" fill="${PALETA.marrom}" ${cont}/><path d="M-46 52 Q-30 44 -14 52 T18 52 T46 52" fill="none" stroke="${PALETA.azul}" stroke-width="5" stroke-linecap="round"/>`,
-    livro: c => `<path d="M-38 -30 Q-19 -38 0 -30 Q19 -38 38 -30 V34 Q19 26 0 34 Q-19 26 -38 34Z" fill="#fff" ${cont}/><path d="M0 -30 V34" stroke="${c || PALETA.violeta}" stroke-width="4"/><path d="M-28 -16 H-9 M-28 -4 H-9 M9 -16 H28 M9 -4 H28" stroke="${PALETA.cinza}" stroke-width="4" stroke-linecap="round"/>`,
+    livro: c => `<path d="M-38 -28 Q-19 -37 0 -28 Q19 -37 38 -28 V32 Q19 24 0 32 Q-19 24 -38 32Z" fill="#fff" ${cont}/><path d="M0 -28 V32" stroke="${c || PALETA.violeta}" stroke-width="4"/><path d="M-27 -14 H-9 M-27 -3 H-9 M9 -14 H27 M9 -3 H27" stroke="${PALETA.cinza}" stroke-width="4" stroke-linecap="round"/>`,
     caderno: c => `<rect x="-32" y="-42" width="64" height="84" rx="8" fill="${c || PALETA.lavanda}" ${cont}/>` +
       [-28, -12, 4, 20].map(y => `<circle cx="-32" cy="${y}" r="5" fill="#fff" ${cont}/>`).join('') +
       `<path d="M-16 -22 H20 M-16 -6 H20 M-16 10 H8" stroke="${INK}" stroke-width="4" stroke-linecap="round" opacity=".55"/>`,
-    lapis: c => `<g transform="rotate(35)"><rect x="-9" y="-44" width="18" height="62" rx="5" fill="${c || PALETA.amarelo}" ${cont}/><path d="M-9 18 L0 42 L9 18Z" fill="${PALETA.pele}" ${cont}/><path d="M-3.5 33 L0 42 L3.5 33Z" fill="${INK}"/><rect x="-9" y="-44" width="18" height="12" rx="5" fill="${PALETA.rosa}" ${cont}/></g>`,
-    maca: c => `<path d="M0 -18 C-8 -32 -34 -30 -38 -8 C-42 18 -20 44 -6 44 C-2 44 2 44 6 44 C20 44 42 18 38 -8 C34 -30 8 -32 0 -18Z" fill="${c || PALETA.vermelho}" ${cont}/>` +
-      `<path d="M0 -20 Q2 -34 10 -40" fill="none" ${cont}/><path d="M10 -40 C22 -48 34 -44 36 -42 C34 -30 22 -26 12 -30Z" fill="${PALETA.verde}" ${cont}/>` +
-      `<ellipse cx="-18" cy="2" rx="7" ry="13" fill="#fff" opacity=".45" transform="rotate(-14 -18 2)"/>`,
-    laranja: c => `<circle cy="4" r="40" fill="${c || '#F59A3C'}" ${cont}/><path d="M0 -36 Q2 -46 8 -50" fill="none" ${cont}/><path d="M8 -50 C20 -58 32 -54 34 -52 C32 -40 20 -36 10 -40Z" fill="${PALETA.verde}" ${cont}/><ellipse cx="-16" cy="-8" rx="8" ry="13" fill="#fff" opacity=".4" transform="rotate(-18 -16 -8)"/>`,
-    'laranja-metade': c => `<path d="M-42 0 A42 42 0 0 0 42 0Z" fill="${c || '#F59A3C'}" ${cont}/><path d="M-36 0 A36 36 0 0 0 36 0Z" fill="#FFD9A8"/>` +
-      [-60, -30, 0, 30, 60].map(a => { const r = a * Math.PI / 180;
-        return `<path d="M0 0 L${(34 * Math.sin(r)).toFixed(1)} ${(34 * Math.cos(r)).toFixed(1)}" stroke="#F59A3C" stroke-width="5"/>`; }).join('') +
-      `<path d="M-42 0 H42" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/>`,
+    lapis: c => `<g transform="rotate(35)"><rect x="-9" y="-44" width="18" height="62" rx="5" fill="${c || PALETA.amarelo}" ${cont}/><path d="M-9 18 L0 42 L9 18Z" fill="${PALETA.pessego}" ${cont}/><path d="M-3.5 33 L0 42 L3.5 33Z" fill="${INK}"/><rect x="-9" y="-44" width="18" height="12" rx="5" fill="${PALETA.rosa}" ${cont}/></g>`,
+    maca: c => `<path d="M0 -16 C-7 -29 -31 -28 -36 -7 C-40 16 -19 42 -6 42 C-2 42 2 42 6 42 C19 42 40 16 36 -7 C31 -28 7 -29 0 -16Z" fill="${c || PALETA.vermelho}" ${cont}/>` +
+      `<path d="M0 -18 Q2 -32 9 -38" fill="none" ${cont}/><path d="M9 -38 C20 -46 31 -42 33 -40 C31 -29 20 -25 11 -29Z" fill="${PALETA.menta}" ${cont}/>`,
+    laranja: c => `<circle cy="5" r="39" fill="${c || '#F59A3C'}" ${cont}/><path d="M0 -34 Q2 -43 8 -47" fill="none" ${cont}/><path d="M8 -47 C19 -55 30 -51 32 -49 C30 -38 19 -34 10 -38Z" fill="${PALETA.menta}" ${cont}/>`,
+    'laranja-metade': c => `<circle r="41" fill="${c || '#F59A3C'}" ${cont}/><circle r="33" fill="#FFC978"/>` +
+      [0, 45, 90, 135, 180, 225, 270, 315].map(a => { const r = a * Math.PI / 180;
+        return `<path d="M0 0 L${(31 * Math.cos(r)).toFixed(1)} ${(31 * Math.sin(r)).toFixed(1)}" stroke="#FFF3E0" stroke-width="5"/>`; }).join('') +
+      `<circle r="5" fill="#FFF3E0"/>`,
     pizza: c => `<circle r="42" fill="#F3D9A4" ${cont}/><circle r="34" fill="${c || '#F2B25C'}"/>` +
       [[-16, -12], [14, -18], [0, 14], [20, 10], [-22, 16]].map(([x, y]) =>
         `<circle cx="${x}" cy="${y}" r="8" fill="${PALETA.vermelho}" stroke="${INK}" stroke-width="3"/>`).join('') +
@@ -329,22 +356,22 @@
   /* ---------- elementos educacionais ---------- */
   const EDUCACIONAIS = {
     cartao: el => {
-      const cor = CORES[el.cor] || PALETA.violeta;
+      const cor = CORES[el.cor] || PALETA.lavanda;
       const claro = [PALETA.menta, PALETA.pessego, PALETA.lavanda, PALETA.amarelo, PALETA.rosa, PALETA.azul].includes(cor);
       return `<rect x="-42" y="-42" width="84" height="84" rx="16" fill="${cor}" ${cont}/>` +
         T(0, 17, textoSeguro(el.texto, 4) || '?', (el.texto || '').length > 2 ? 34 : 52, claro ? INK : '#fff', 800);
     },
     silaba: el => {
       const texto = textoSeguro(el.texto, 10) || 'BA';
-      const cor = CORES[el.cor] || PALETA.verde;
+      const cor = CORES[el.cor] || PALETA.menta;
       const claro = [PALETA.menta, PALETA.pessego, PALETA.lavanda, PALETA.amarelo, PALETA.rosa, PALETA.azul].includes(cor);
       const largura = Math.max(104, texto.length * 24 + 36);
       const fonte = texto.length <= 3 ? 36 : texto.length <= 5 ? 30 : texto.length <= 7 ? 25 : 21;
       return `<rect x="${-largura / 2}" y="-34" width="${largura}" height="68" rx="34" fill="${cor}" ${cont}/>` +
         T(0, 13, texto, fonte, claro ? INK : '#fff', 800);
     },
-    quadro: el => `<rect x="-56" y="-42" width="112" height="76" rx="10" fill="#1E4D43" ${cont}/>` +
-      quebrarLinhas(textoSeguro(el.texto, 60), 14, 3).map((l, i) => T(0, -14 + i * 24, l, 17, '#fff', 700)).join('') +
+    quadro: el => `<rect x="-56" y="-42" width="112" height="76" rx="12" fill="#fff" ${cont}/>` +
+      quebrarLinhas(textoSeguro(el.texto, 60), 14, 3).map((l, i) => T(0, -14 + i * 24, l, 17, INK, 700)).join('') +
       `<path d="M-40 34 L-48 50 M40 34 L48 50" stroke="${PALETA.marrom}" stroke-width="7" stroke-linecap="round"/>`,
     fracao: el => {
       const partes = inteiro(el.partes, 2, 8, 2), destacadas = inteiro(el.destacadas, 0, partes, 1);
@@ -385,8 +412,8 @@
       return `<g transform="rotate(${rot})"><path d="M-44 0 Q0 -18 36 0" fill="none" stroke="${CORES[el.cor] || PALETA.pessego}" stroke-width="9" stroke-linecap="round"/>` +
         `<polygon points="50,0 30,-13 30,13" fill="${CORES[el.cor] || PALETA.pessego}" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/></g>`;
     },
-    balao: el => `<path d="M-56 -34 H56 Q64 -34 64 -24 V22 Q64 32 54 32 H-18 L-34 50 L-28 32 H-56 Q-64 32 -64 22 V-24 Q-64 -34 -56 -34Z" fill="#fff" ${cont}/>` +
-      quebrarLinhas(textoSeguro(el.texto, 70), 16, 3).map((l, i) => T(0, -8 + i * 21, l, 16.5, INK, 650)).join(''),
+    balao: el => `<rect x="-62" y="-30" width="124" height="52" rx="26" fill="#fff" ${cont}/>` +
+      quebrarLinhas(textoSeguro(el.texto, 40), 15, 2).map((l, i) => T(0, -2 + i * 20, l, 16, INK, 650)).join(''),
     check: el => `<circle r="38" fill="${CORES[el.cor] || PALETA.verde}" ${cont}/><path d="M-18 0 L-5 14 L20 -15" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`,
     xis: el => `<circle r="38" fill="${CORES[el.cor] || PALETA.vermelho}" ${cont}/><path d="M-15 -15 L15 15 M15 -15 L-15 15" stroke="#fff" stroke-width="10" stroke-linecap="round"/>`,
     interrogacao: el => T(0, 30, '?', 84, CORES[el.cor] || PALETA.violeta, 800),
@@ -395,87 +422,28 @@
   };
 
   /* ================================================================
-     CENÁRIOS — fundo 640×420, marfim com menta/pêssego, chão claro.
+     CENÁRIOS — fundo marfim limpo: só linha do chão e, no máximo,
+     um elemento leve no canto. Nada de cenário pesado poluindo.
      ================================================================ */
   function cenarioBase(extra) {
     return `<rect width="640" height="420" fill="${PALETA.marfim}"/>` +
-      `<circle cx="580" cy="52" r="86" fill="${PALETA.menta}" opacity=".5"/>` +
-      `<circle cx="36" cy="88" r="64" fill="${PALETA.pessego}" opacity=".38"/>` +
-      `<path d="M0 356 Q320 338 640 356 V420 H0Z" fill="${PALETA.lavanda}" opacity=".45"/>` +
-      `<path d="M0 356 Q320 338 640 356" fill="none" stroke="${INK}" stroke-width="3.5" opacity=".28"/>` + (extra || '');
+      `<path d="M36 358 H604" stroke="${INK}" stroke-width="3.5" stroke-linecap="round" opacity=".22"/>` + (extra || '');
   }
-  const janela = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-52" y="-58" width="104" height="116" rx="12" fill="#DFF3FB" ${cont}/>` +
-    `<path d="M0 -58 V58 M-52 0 H52" stroke="#fff" stroke-width="8"/><circle cx="26" cy="-30" r="13" fill="${PALETA.amarelo}"/>` +
-    `<path d="M-52 38 Q-20 16 8 34 T52 30 V58 H-52Z" fill="${PALETA.menta}"/></g>`;
+  const janelaLeve = (x, y) => `<g transform="translate(${x} ${y})" opacity=".55"><rect x="-38" y="-44" width="76" height="88" rx="10" fill="#fff" stroke="${INK}" stroke-width="3.5"/><path d="M0 -44 V44 M-38 0 H38" stroke="${PALETA.lavanda}" stroke-width="5"/></g>`;
   const CENARIOS = {
-    padrao: () => cenarioBase(
-      `<path d="M120 356 V150 Q120 62 230 62 H410 Q520 62 520 150 V356" fill="none" stroke="${PALETA.violeta}" stroke-width="5" opacity=".3"/>` +
-      [[92, 70], [548, 150], [500, 66]].map(([x, y]) =>
-        `<path d="M${x} ${y - 12} l3.5 8.5 8.5 3.5 -8.5 3.5 -3.5 8.5 -3.5 -8.5 -8.5 -3.5 8.5 -3.5Z" fill="${PALETA.amarelo}" opacity=".8"/>`).join('')),
-    estudo: () => cenarioBase(janela(548, 118) +
-      `<rect x="392" y="52" width="150" height="96" rx="12" fill="#1E4D43" ${cont}/>` +
-      `<path d="M414 82 H520 M414 106 H492" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".8"/>` +
-      `<g transform="translate(88 306) scale(.72)">${OBJETOS.planta()}</g>`),
-    escola: () => cenarioBase(
-      `<rect x="330" y="44" width="264" height="150" rx="14" fill="#1E4D43" ${cont}/>` +
-      `<path d="M356 84 H568 M356 116 H520 M356 148 H544" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".75"/>` +
-      `<g transform="translate(84 104) scale(.78)">${OBJETOS.relogio()}</g>`),
-    lavanderia: () => cenarioBase(janela(552, 112) +
-      `<path d="M330 66 Q460 84 606 60" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` +
-      `<path d="M392 74 l16 6 -6 14 -5 -3 v34 h-24 v-34 l-5 3 -6 -14Z" fill="${PALETA.menta}" ${cont}/>` +
-      `<rect x="486" y="72" width="34" height="46" rx="6" fill="${PALETA.pessego}" ${cont}/>` +
-      `<rect x="52" y="238" width="104" height="118" rx="14" fill="#fff" ${cont}/><circle cx="104" cy="302" r="34" fill="#DFF3FB" ${cont}/>` +
-      `<circle cx="72" cy="258" r="6" fill="${PALETA.violeta}"/><rect x="90" y="252" width="44" height="11" rx="5" fill="${PALETA.lavanda}"/>`),
-    casa: () => cenarioBase(janela(540, 116) +
-      `<rect x="356" y="268" width="210" height="66" rx="24" fill="${PALETA.lavanda}" ${cont}/>` +
-      `<rect x="340" y="300" width="42" height="52" rx="16" fill="${PALETA.violeta}" ${cont}/>` +
-      `<rect x="548" y="300" width="42" height="52" rx="16" fill="${PALETA.violeta}" ${cont}/>` +
-      `<g transform="translate(76 300) scale(.8)">${OBJETOS.planta()}</g>`),
-    cozinha: () => cenarioBase(janela(548, 110) +
-      `<rect x="330" y="238" width="272" height="20" rx="8" fill="${PALETA.marrom}" ${cont}/>` +
-      `<rect x="346" y="258" width="240" height="98" fill="#fff" ${cont}/>` +
-      `<path d="M466 258 V356" stroke="${INK}" stroke-width="3.5" opacity=".4"/>` +
-      `<g transform="translate(404 196) scale(.82)">${OBJETOS.panela()}</g>` +
-      `<g transform="translate(520 200) scale(.7)">${OBJETOS.prato()}</g>`),
-    banheiro: () => cenarioBase(
-      `<rect x="452" y="48" width="128" height="150" rx="58" fill="#DFF3FB" ${cont}/>` +
-      `<path d="M486 76 L536 150 M512 66 L548 118" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".8"/>` +
-      `<path d="M430 262 H602 L586 306 H446Z" fill="#fff" ${cont}/><rect x="500" y="306" width="30" height="50" fill="${PALETA.cinza}" ${cont}/>` +
-      `<g transform="translate(84 290) scale(.8)">${OBJETOS.toalha(PALETA.menta)}</g>`),
-    natureza: () => cenarioBase(
-      `<g transform="translate(556 84) scale(.95)">${OBJETOS.sol()}</g>` +
-      `<g transform="translate(120 96) scale(.8)">${OBJETOS.nuvem()}</g>` +
-      `<path d="M0 356 Q160 322 320 350 T640 344 V420 H0Z" fill="${PALETA.menta}" opacity=".75"/>` +
-      [[66, 300], [578, 292]].map(([x, y]) =>
-        `<path d="M${x} ${y + 56} V${y}" stroke="${PALETA.marrom}" stroke-width="12" stroke-linecap="round"/>` +
-        `<circle cx="${x}" cy="${y - 18}" r="42" fill="${PALETA.verde}" ${cont}/><circle cx="${x - 30}" cy="${y + 6}" r="28" fill="${PALETA.menta}" ${cont}/>`).join('') +
-      [[180, 376], [452, 384], [540, 368]].map(([x, y]) =>
-        `<g transform="translate(${x} ${y}) scale(.42)">${OBJETOS.flor()}</g>`).join('')),
-    rua: () => cenarioBase(
-      `<rect x="404" y="96" width="86" height="260" fill="${PALETA.lavanda}" ${cont}/>` +
-      `<rect x="502" y="150" width="96" height="206" fill="${PALETA.pessego}" ${cont}/>` +
-      [126, 168, 210, 252].map(y => `<rect x="424" y="${y}" width="20" height="24" fill="#fff" ${cont}/><rect x="454" y="${y}" width="20" height="24" fill="#DFF3FB" ${cont}/>`).join('') +
-      [182, 224, 266].map(y => `<rect x="524" y="${y}" width="22" height="26" fill="#fff" ${cont}/><rect x="558" y="${y}" width="22" height="26" fill="#DFF3FB" ${cont}/>`).join('') +
-      `<path d="M0 384 H640" stroke="${INK}" stroke-width="6" stroke-dasharray="34 26" opacity=".45"/>`),
-    laboratorio: () => cenarioBase(
-      `<rect x="356" y="44" width="240" height="128" rx="14" fill="#1E4D43" ${cont}/>` +
-      T(476, 96, 'H₂O · 1/2 · +', 27, '#fff', 700) +
-      `<path d="M388 128 H564" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".7"/>` +
-      `<rect x="330" y="262" width="282" height="18" rx="8" fill="${PALETA.marrom}" ${cont}/>` +
-      `<rect x="348" y="280" width="246" height="76" fill="#fff" ${cont}/>` +
-      `<g transform="translate(404 216) scale(.8)">${OBJETOS.frasco(PALETA.menta)}</g>` +
-      `<g transform="translate(486 220) scale(.72)">${OBJETOS.frasco(PALETA.rosa)}</g>` +
-      `<g transform="translate(556 224) scale(.66)">${OBJETOS.lupa()}</g>`),
-    biblioteca: () => cenarioBase(
-      `<rect x="352" y="52" width="244" height="304" rx="12" fill="${PALETA.marrom}" ${cont}/>` +
-      [128, 208, 288].map(y => `<rect x="364" y="${y}" width="220" height="12" fill="#6E4520"/>`).join('') +
-      [72, 152, 232].map(y => [0, 1, 2, 3, 4, 5].map(i =>
-        `<rect x="${376 + i * 35}" y="${y}" width="26" height="56" rx="4" fill="${[PALETA.violeta, PALETA.menta, PALETA.pessego, PALETA.azul, PALETA.rosa, PALETA.amarelo][(i + y) % 6]}" ${cont}/>`).join('')).join('')),
-    quadra: () => cenarioBase(
-      `<path d="M0 356 H640" stroke="#fff" stroke-width="6"/><circle cx="440" cy="352" r="58" fill="none" stroke="#fff" stroke-width="6"/>` +
-      `<rect x="520" y="70" width="84" height="58" rx="8" fill="#fff" ${cont}/><rect x="544" y="86" width="36" height="28" fill="none" stroke="${PALETA.vermelho}" stroke-width="5"/>` +
-      `<path d="M546 128 L552 158 H572 L578 128" fill="none" stroke="${PALETA.pessego}" stroke-width="5"/>` +
-      `<path d="M562 128 V356" stroke="${INK}" stroke-width="5" opacity=".35"/>`),
+    padrao: () => cenarioBase(),
+    estudo: () => cenarioBase(janelaLeve(562, 96)),
+    escola: () => cenarioBase(`<g opacity=".5"><rect x="486" y="52" width="118" height="82" rx="12" fill="#fff" stroke="${INK}" stroke-width="3.5"/><path d="M506 82 H584 M506 106 H558" stroke="${PALETA.lavanda}" stroke-width="6" stroke-linecap="round"/></g>`),
+    lavanderia: () => cenarioBase(`<path d="M452 62 Q532 76 612 58" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round" opacity=".4"/>`),
+    casa: () => cenarioBase(janelaLeve(562, 96)),
+    cozinha: () => cenarioBase(janelaLeve(562, 96)),
+    banheiro: () => cenarioBase(`<ellipse cx="560" cy="104" rx="40" ry="54" fill="#fff" stroke="${INK}" stroke-width="3.5" opacity=".55"/>`),
+    natureza: () => cenarioBase(`<g transform="translate(566 82) scale(.62)" opacity=".8">${OBJETOS.sol()}</g>`),
+    rua: () => cenarioBase(`<path d="M36 386 H604" stroke="${INK}" stroke-width="5" stroke-dasharray="30 24" stroke-linecap="round" opacity=".25"/>`),
+    laboratorio: () => cenarioBase(`<g transform="translate(568 96) scale(.62)" opacity=".8">${OBJETOS.frasco(PALETA.menta)}</g>`),
+    biblioteca: () => cenarioBase(`<g opacity=".65">${[0, 1, 2].map(i =>
+      `<rect x="${528 + i * 28}" y="62" width="21" height="62" rx="4" fill="${[PALETA.lavanda, PALETA.menta, PALETA.pessego][i]}" stroke="${INK}" stroke-width="3.5"/>`).join('')}</g>`),
+    quadra: () => cenarioBase(`<circle cx="520" cy="358" r="62" fill="none" stroke="${INK}" stroke-width="3.5" opacity=".2"/>`),
   };
 
   /* ================================================================
@@ -664,7 +632,7 @@
       return `<svg viewBox="0 0 640 420" role="img" aria-label="${esc(motivo)}" xmlns="http://www.w3.org/2000/svg" class="axjv-svg">` +
         `<title>Desenho indisponível</title>${CENARIOS.padrao()}` +
         axi(172, 356, { expressao: 'duvida', pose: 'pensando' }) +
-        `<g transform="translate(420 190)">${EDUCACIONAIS.balao({ texto: 'Ainda não tenho esse desenho pronto.' })}</g>` +
+        `<g transform="translate(430 180)">${EDUCACIONAIS.interrogacao({})}</g>` + T(430, 262, 'Ainda não tenho esse desenho pronto.', 18, INK, 700) +
         T(420, 300, corta(motivo, 52), 17, INK, 600) + '</svg>';
     }
     const cena = v.cena;
@@ -683,19 +651,19 @@
     const larguras = labels.map(l => Math.min(190, 34 + l.length * 8.6));
     cx = 640 - larguras.reduce((a, b) => a + b + 10, 0) - 6;
     labels.forEach((l, i) => {
-      chips += `<rect x="${cx.toFixed(0)}" y="376" width="${larguras[i].toFixed(0)}" height="34" rx="17" fill="${PALETA.violeta}" ${cont}/>` +
-        T(cx + larguras[i] / 2, 398, l, 16, '#fff', 700);
+      chips += `<rect x="${cx.toFixed(0)}" y="376" width="${larguras[i].toFixed(0)}" height="34" rx="17" fill="${PALETA.lavanda}"/>` +
+        T(cx + larguras[i] / 2, 398, l, 16, PALETA.violeta, 700);
       cx += larguras[i] + 10;
     });
-    const balaoX = axiX > 300 ? 150 : Math.min(452, axiX + 168);
     const balao = et.balao
-      ? `<g transform="translate(${balaoX} 92)">${EDUCACIONAIS.balao({ texto: et.balao })}</g>` : '';
+      ? `<rect x="28" y="26" width="${Math.min(300, 36 + et.balao.length * 9)}" height="38" rx="19" fill="${PALETA.lavanda}"/>` +
+        T(28 + Math.min(300, 36 + et.balao.length * 9) / 2, 51, corta(et.balao, 30), 17, PALETA.violeta, 700) : '';
     const alt = o.alt || `Etapa ${idx + 1} de ${cena.etapas.length}: ${et.titulo}. ${et.texto}`;
     return `<svg viewBox="0 0 640 420" role="img" aria-label="${esc(corta(alt, 320))}" xmlns="http://www.w3.org/2000/svg" class="axjv-svg">` +
       `<title>${esc(cena.titulo)} — etapa ${idx + 1} de ${cena.etapas.length}: ${esc(et.titulo)}</title>` +
       CENARIOS[et.cenario]() + elementosAtras +
       axi(axiX, axiY, { expressao: et.axi.expressao, pose: et.axi.pose,
-        escala: et.axi.escala || 1, animacao: o.animacao === false ? 'nenhuma' : et.axi.animacao }) +
+        escala: et.axi.escala || 1.15, animacao: o.animacao === false ? 'nenhuma' : et.axi.animacao }) +
       elementosFrente + balao + chips +
       `<circle cx="596" cy="40" r="25" fill="${PALETA.violeta}" ${cont}/>` +
       T(596, 48, (idx + 1) + '/' + cena.etapas.length, 17, '#fff', 800) +
@@ -709,33 +677,33 @@
     'lavar-camiseta': {
       titulo: 'Lavar uma camiseta na mão', contexto: 'mae',
       etapas: [
-        { titulo: 'Olha a camiseta primeiro', texto: 'Separa a camiseta e olha a etiqueta: ela diz se pode lavar na água e com sabão comum.', simples: 'Pega a camiseta e olha a etiqueta.', balao: 'Primeiro, a etiqueta!', cenario: 'lavanderia',
+        { titulo: 'Olha a camiseta primeiro', texto: 'Separa a camiseta e olha a etiqueta: ela diz se pode lavar na água e com sabão comum.', simples: 'Pega a camiseta e olha a etiqueta.', cenario: 'lavanderia',
           axi: { expressao: 'curiosidade', pose: 'segurando' },
-          elementos: [{ tipo: 'camiseta', posicao: 'maos', escala: 0.92 }, { tipo: 'lupa', posicao: 'cima', escala: 0.8, opcional: true }],
+          elementos: [{ tipo: 'camiseta', x: 432, y: 212, escala: 1.4 }],
           labels: ['etiqueta', 'separar'] },
-        { titulo: 'Enche a bacia de água', texto: 'Coloca água na bacia até cobrir a camiseta. Água fria ou morna serve pra maioria das peças.', simples: 'Põe água na bacia.', balao: 'Água até cobrir!', cenario: 'lavanderia',
+        { titulo: 'Enche a bacia de água', texto: 'Coloca água na bacia até cobrir a camiseta. Água fria ou morna serve pra maioria das peças.', simples: 'Põe água na bacia.', cenario: 'lavanderia',
           axi: { expressao: 'concentracao', pose: 'fazendo' },
           elementos: [{ tipo: 'torneira', x: 420, y: 150, escala: 1.05 }, { tipo: 'bacia', x: 430, y: 292, escala: 1.35 }],
           labels: ['bacia', 'água'] },
-        { titulo: 'Põe um pouco de sabão', texto: 'Um pouco de sabão basta: espuma demais demora pra sair no enxágue. Mistura com a mão.', simples: 'Um pouquinho de sabão.', balao: 'Pouco sabão já faz espuma!', cenario: 'lavanderia',
-          axi: { expressao: 'alegria', pose: 'lavando' },
-          elementos: [{ tipo: 'bacia', x: 430, y: 292, escala: 1.35 }, { tipo: 'sabao', x: 520, y: 168, escala: 0.95 }, { tipo: 'bolhas', x: 400, y: 196, escala: 0.9, opcional: true }],
+        { titulo: 'Põe um pouco de sabão', texto: 'Um pouco de sabão basta: espuma demais demora pra sair no enxágue. Mistura com a mão.', simples: 'Um pouquinho de sabão.', cenario: 'lavanderia',
+          axi: { expressao: 'alegria', pose: 'lavando', posicao: 'centro', escala: 1.12 },
+          elementos: [{ tipo: 'sabao', x: 452, y: 216, escala: 1.1 }],
           labels: ['sabão', 'espuma'] },
-        { titulo: 'Esfrega com calma', texto: 'Mergulha a camiseta e esfrega o tecido nele mesmo, principalmente axila, gola e mancha. Sem força exagerada pra não esticar.', simples: 'Esfrega onde suja mais.', balao: 'Axila e gola primeiro!', cenario: 'lavanderia',
-          axi: { expressao: 'concentracao', pose: 'lavando', animacao: 'flutuar' },
-          elementos: [{ tipo: 'bacia', x: 430, y: 292, escala: 1.35 }, { tipo: 'camiseta', x: 430, y: 238, escala: 0.85, cor: 'menta' }, { tipo: 'bolhas', x: 512, y: 216, escala: 0.85, opcional: true }],
+        { titulo: 'Esfrega com calma', texto: 'Mergulha a camiseta e esfrega o tecido nele mesmo, principalmente axila, gola e mancha. Sem força exagerada pra não esticar.', simples: 'Esfrega onde suja mais.', cenario: 'lavanderia',
+          axi: { expressao: 'concentracao', pose: 'lavando', posicao: 'centro', escala: 1.18, animacao: 'flutuar' },
+          elementos: [{ tipo: 'bolhas', x: 512, y: 200, escala: 0.9, opcional: true }],
           labels: ['esfregar', 'manchas'] },
-        { titulo: 'Enxágua até sair o sabão', texto: 'Troca a água e enxágua até não sair mais espuma. Sabão que fica na roupa pinica a pele.', simples: 'Enxágua até a água sair limpa.', balao: 'Sem espuma = pronto!', cenario: 'lavanderia',
+        { titulo: 'Enxágua até sair o sabão', texto: 'Troca a água e enxágua até não sair mais espuma. Sabão que fica na roupa pinica a pele.', simples: 'Enxágua até a água sair limpa.', cenario: 'lavanderia',
           axi: { expressao: 'curiosidade', pose: 'segurando' },
-          elementos: [{ tipo: 'camiseta', x: 430, y: 196, escala: 1.15, cor: 'menta' }, { tipo: 'gota', x: 372, y: 296, escala: 0.7 }, { tipo: 'gota', x: 488, y: 300, escala: 0.55, opcional: true }, { tipo: 'bacia', x: 430, y: 322, escala: 1.1 }],
+          elementos: [{ tipo: 'camiseta', x: 430, y: 196, escala: 1.15, cor: 'pessego' }, { tipo: 'gota', x: 384, y: 292, escala: 0.42 }, { tipo: 'gota', x: 478, y: 296, escala: 0.36, opcional: true }, { tipo: 'bacia', x: 430, y: 322, escala: 1.1 }],
           labels: ['enxaguar'] },
-        { titulo: 'Torce sem esticar', texto: 'Aperta e torce de leve pra tirar o excesso de água. Torcer com muita força deforma a camiseta.', simples: 'Torce de leve.', balao: 'De leve, pra não esticar!', cenario: 'lavanderia',
+        { titulo: 'Torce sem esticar', texto: 'Aperta e torce de leve pra tirar o excesso de água. Torcer com muita força deforma a camiseta.', simples: 'Torce de leve.', cenario: 'lavanderia',
           axi: { expressao: 'concentracao', pose: 'fazendo' },
-          elementos: [{ tipo: 'camiseta', x: 440, y: 210, escala: 1.0, rotacao: 14, cor: 'menta' }, { tipo: 'gota', x: 440, y: 316, escala: 0.8 }],
+          elementos: [{ tipo: 'camiseta', x: 440, y: 210, escala: 1.0, rotacao: 14, cor: 'pessego' }, { tipo: 'gota', x: 440, y: 316, escala: 0.8 }],
           labels: ['torcer de leve'] },
-        { titulo: 'Estende no varal', texto: 'Pendura no cabide ou no varal, em lugar com vento. Secar com vento evita cheiro e mofo.', simples: 'Pendura pra secar no vento.', balao: 'Pronto! Agora é secar.', cenario: 'lavanderia',
+        { titulo: 'Estende no varal', texto: 'Pendura no cabide ou no varal, em lugar com vento. Secar com vento evita cheiro e mofo.', simples: 'Pendura pra secar no vento.', cenario: 'lavanderia',
           axi: { expressao: 'alegria', pose: 'celebrando' },
-          elementos: [{ tipo: 'varal', x: 448, y: 196, escala: 1.7 }, { tipo: 'sol', x: 566, y: 306, escala: 0.75, opcional: true }],
+          elementos: [{ tipo: 'varal', x: 448, y: 210, escala: 1.7 }],
           labels: ['varal', 'vento'] },
       ],
       outros: [{
@@ -753,19 +721,19 @@
     'letra-b': {
       titulo: 'Letra B: bola, banana, bicicleta', contexto: 'alfabetizacao',
       etapas: [
-        { titulo: 'Esta é a letra B', texto: 'A letra B tem o som de “bê”. Repara nas duas barriguinhas dela.', simples: 'Letra B, som de bê.', balao: 'B de…?', cenario: 'escola',
+        { titulo: 'Esta é a letra B', texto: 'A letra B tem o som de “bê”. Repara nas duas barriguinhas dela.', simples: 'Letra B, som de bê.', cenario: 'escola',
           axi: { expressao: 'curiosidade', pose: 'apontando' },
           elementos: [{ tipo: 'cartao', texto: 'B', posicao: 'centro', escala: 1.5 }], labels: ['letra B'] },
-        { titulo: 'B de bola', texto: 'BO-la. A palavra bola começa com o som do B.', simples: 'B de bola.', balao: 'BO-la!', cenario: 'quadra',
+        { titulo: 'B de bola', texto: 'BO-la. A palavra bola começa com o som do B.', simples: 'B de bola.', cenario: 'padrao',
           axi: { expressao: 'descoberta', pose: 'apontando' },
           elementos: [{ tipo: 'bola', x: 452, y: 222, escala: 1.35 }, { tipo: 'silaba', texto: 'BO', x: 356, y: 116, escala: 0.95 }], labels: ['bola'] },
-        { titulo: 'B de banana', texto: 'BA-NA-NA. A banana também começa com B — e tem três pedacinhos: BA, NA, NA.', simples: 'B de banana.', balao: 'BA-NA-NA!', cenario: 'escola',
+        { titulo: 'B de banana', texto: 'BA-NA-NA. A banana também começa com B — e tem três pedacinhos: BA, NA, NA.', simples: 'B de banana.', cenario: 'escola',
           axi: { expressao: 'alegria', pose: 'segurando' },
           elementos: [{ tipo: 'banana', x: 452, y: 222, escala: 1.35 }, { tipo: 'silaba', texto: 'BA', x: 348, y: 112, escala: 0.9, cor: 'violeta' }], labels: ['banana'] },
-        { titulo: 'B de bicicleta', texto: 'BI-CI-CLE-TA. Bicicleta começa com B e é uma palavra comprida, cheia de pedacinhos.', simples: 'B de bicicleta.', balao: 'BI-CI-CLE-TA!', cenario: 'rua',
+        { titulo: 'B de bicicleta', texto: 'BI-CI-CLE-TA. Bicicleta começa com B e é uma palavra comprida, cheia de pedacinhos.', simples: 'B de bicicleta.', cenario: 'padrao',
           axi: { expressao: 'descoberta', pose: 'apontando' },
           elementos: [{ tipo: 'bicicleta', x: 452, y: 238, escala: 1.45 }, { tipo: 'silaba', texto: 'BI', x: 348, y: 112, escala: 0.9, cor: 'pessego' }], labels: ['bicicleta'] },
-        { titulo: 'Tudo começa com B', texto: 'Bola, banana e bicicleta: três palavras diferentes, todas começando com o som do B.', simples: 'Bola, banana, bicicleta: tudo com B.', balao: 'Você já sabe o B!', cenario: 'escola',
+        { titulo: 'Tudo começa com B', texto: 'Bola, banana e bicicleta: três palavras diferentes, todas começando com o som do B.', simples: 'Bola, banana, bicicleta: tudo com B.', cenario: 'escola',
           axi: { expressao: 'alegria', pose: 'celebrando' },
           elementos: [{ tipo: 'cartao', texto: 'B', x: 336, y: 150, escala: 1.05 }, { tipo: 'bola', x: 452, y: 150, escala: 0.85 }, { tipo: 'banana', x: 396, y: 282, escala: 0.85 }, { tipo: 'bicicleta', x: 526, y: 286, escala: 0.9 }],
           labels: ['bola', 'banana', 'bicicleta'] },
@@ -773,7 +741,7 @@
       outros: [{
         titulo: 'Outro B: barco', contexto: 'alfabetizacao',
         etapas: [
-          { titulo: 'B de barco', texto: 'BAR-co. Barco também começa com o som do B.', simples: 'B de barco.', balao: 'BAR-co!', cenario: 'natureza',
+          { titulo: 'B de barco', texto: 'BAR-co. Barco também começa com o som do B.', simples: 'B de barco.', cenario: 'natureza',
             axi: { expressao: 'descoberta', pose: 'apontando' },
             elementos: [{ tipo: 'barco', x: 452, y: 228, escala: 1.4 }, { tipo: 'silaba', texto: 'BAR', x: 348, y: 112, escala: 0.95 }], labels: ['barco'] },
           { titulo: 'B de novo', texto: 'Barco, bola, banana: o B aparece no começo de muitas palavras.', simples: 'Tudo começa com B.', cenario: 'escola',
@@ -785,24 +753,24 @@
     'verbos': {
       titulo: 'Verbos: palavras de ação', contexto: 'portugues',
       etapas: [
-        { titulo: 'Verbo é ação', texto: 'Verbo é a palavra que mostra o que alguém faz. Se dá pra fazer, provavelmente é verbo.', simples: 'Verbo = fazer alguma coisa.', balao: 'O que o Axi faz?', cenario: 'escola',
+        { titulo: 'Verbo é ação', texto: 'Verbo é a palavra que mostra o que alguém faz. Se dá pra fazer, provavelmente é verbo.', simples: 'Verbo = fazer alguma coisa.', cenario: 'escola',
           axi: { expressao: 'curiosidade', pose: 'pensando' },
           elementos: [{ tipo: 'quadro', texto: 'verbo = ação', posicao: 'centro', escala: 1.25 }], labels: ['verbo', 'ação'] },
-        { titulo: 'Correr', texto: '“O Axi corre.” Correr é verbo: mostra a ação de correr.', simples: 'Correr é verbo.', balao: 'Eu corro!', cenario: 'quadra',
+        { titulo: 'Correr', texto: '“O Axi corre.” Correr é verbo: mostra a ação de correr.', simples: 'Correr é verbo.', cenario: 'padrao',
           axi: { expressao: 'alegria', pose: 'correndo', posicao: 'centro', escala: 1.12 },
           elementos: [{ tipo: 'silaba', texto: 'correr', x: 520, y: 110, escala: 1.0 }], labels: ['correr'] },
-        { titulo: 'Pular', texto: '“O Axi pula.” Pular também é verbo: é uma ação que o corpo faz.', simples: 'Pular é verbo.', balao: 'Eu pulo!', cenario: 'quadra',
+        { titulo: 'Pular', texto: '“O Axi pula.” Pular também é verbo: é uma ação que o corpo faz.', simples: 'Pular é verbo.', cenario: 'padrao',
           axi: { expressao: 'descoberta', pose: 'pulando', posicao: 'centro', escala: 1.12, animacao: 'pulo-suave' },
           elementos: [{ tipo: 'silaba', texto: 'pular', x: 520, y: 110, escala: 1.0, cor: 'violeta' }], labels: ['pular'] },
-        { titulo: 'Ler', texto: '“O Axi lê.” Ler é verbo mesmo parado: a ação acontece nos olhos e na cabeça.', simples: 'Ler é verbo.', balao: 'Eu leio!', cenario: 'biblioteca',
-          axi: { expressao: 'concentracao', pose: 'lendo' },
-          elementos: [{ tipo: 'silaba', texto: 'ler', x: 470, y: 110, escala: 1.0, cor: 'pessego' }, { tipo: 'lampada', x: 540, y: 250, escala: 0.85, opcional: true }], labels: ['ler'] },
-        { titulo: 'Escrever', texto: '“O Axi escreve.” Escrever é verbo: a mão faz a ação de formar palavras.', simples: 'Escrever é verbo.', balao: 'Eu escrevo!', cenario: 'estudo',
+        { titulo: 'Ler', texto: '“O Axi lê.” Ler é verbo mesmo parado: a ação acontece nos olhos e na cabeça.', simples: 'Ler é verbo.', cenario: 'padrao',
+          axi: { expressao: 'concentracao', pose: 'lendo', posicao: 'centro', escala: 1.12 },
+          elementos: [{ tipo: 'silaba', texto: 'ler', x: 470, y: 110, escala: 1.0, cor: 'pessego' }], labels: ['ler'] },
+        { titulo: 'Escrever', texto: '“O Axi escreve.” Escrever é verbo: a mão faz a ação de formar palavras.', simples: 'Escrever é verbo.', cenario: 'padrao',
           axi: { expressao: 'concentracao', pose: 'escrevendo' },
           elementos: [{ tipo: 'caderno', x: 440, y: 246, escala: 1.25 }, { tipo: 'silaba', texto: 'escrever', x: 492, y: 110, escala: 1.0 }], labels: ['escrever'] },
-        { titulo: 'Repara no padrão', texto: 'Correr, pular, ler, escrever: todas mostram ação. É assim que se reconhece um verbo.', simples: 'Tudo isso é ação: é verbo.', balao: 'Ação = verbo!', cenario: 'escola',
+        { titulo: 'Repara no padrão', texto: 'Correr, pular, ler, escrever: todas mostram ação. É assim que se reconhece um verbo.', simples: 'Tudo isso é ação: é verbo.', cenario: 'escola',
           axi: { expressao: 'alegria', pose: 'celebrando' },
-          elementos: [{ tipo: 'quadro', texto: 'correr · pular ler · escrever', posicao: 'centro', escala: 1.3 }], labels: ['verbos'] },
+          elementos: [{ tipo: 'quadro', texto: 'correr pular ler escrever', posicao: 'centro', escala: 1.3 }], labels: ['verbos'] },
       ],
       outros: [{
         titulo: 'Mais verbos: cantar e desenhar', contexto: 'portugues',
@@ -819,22 +787,22 @@
     'subtracao-macas': {
       titulo: 'Subtração: 5 − 2 = 3 maçãs', contexto: 'matematica',
       etapas: [
-        { titulo: 'Começa com 5 maçãs', texto: 'Conta comigo: 1, 2, 3, 4, 5 maçãs. Esse é o número de partida.', simples: 'Tem 5 maçãs.', balao: '1, 2, 3, 4, 5!', cenario: 'escola',
+        { titulo: 'Começa com 5 maçãs', texto: 'Conta comigo: 1, 2, 3, 4, 5 maçãs. Esse é o número de partida.', simples: 'Tem 5 maçãs.', cenario: 'escola',
           axi: { expressao: 'curiosidade', pose: 'contando' },
           elementos: [{ tipo: 'maca', quantidade: 5, x: 452, y: 216, escala: 1.05 }, { tipo: 'cartao', texto: '5', x: 336, y: 104, escala: 0.85 }],
           labels: ['5 maçãs'] },
-        { titulo: 'Tira 2 maçãs', texto: 'Subtrair é tirar. Tira 2 maçãs do grupo — as marcadas com X são as que saem.', simples: 'Tira 2.', balao: 'Tira 2…', cenario: 'escola',
+        { titulo: 'Tira 2 maçãs', texto: 'Subtrair é tirar. Tira 2 maçãs do grupo — as marcadas com X são as que saem.', simples: 'Tira 2.', cenario: 'escola',
           axi: { expressao: 'concentracao', pose: 'apontando' },
           elementos: [{ tipo: 'maca', quantidade: 3, x: 392, y: 216, escala: 1.05 },
             { tipo: 'maca', x: 520, y: 176, escala: 0.92, cor: 'cinza' }, { tipo: 'xis', x: 520, y: 176, escala: 0.62 },
             { tipo: 'maca', x: 520, y: 272, escala: 0.92, cor: 'cinza' }, { tipo: 'xis', x: 520, y: 272, escala: 0.62 },
             { tipo: 'simbolo', texto: '-', x: 336, y: 104, escala: 0.9 }],
           labels: ['tirar 2'] },
-        { titulo: 'Restam 3 maçãs', texto: 'Conta as que ficaram: 1, 2, 3. Sobraram 3 maçãs.', simples: 'Ficaram 3.', balao: 'Sobraram 3!', cenario: 'escola',
+        { titulo: 'Restam 3 maçãs', texto: 'Conta as que ficaram: 1, 2, 3. Sobraram 3 maçãs.', simples: 'Ficaram 3.', cenario: 'escola',
           axi: { expressao: 'descoberta', pose: 'contando' },
           elementos: [{ tipo: 'maca', quantidade: 3, x: 452, y: 216, escala: 1.15 }, { tipo: 'cartao', texto: '3', x: 336, y: 104, escala: 0.85, cor: 'verde' }],
           labels: ['restam 3'] },
-        { titulo: 'A conta inteira', texto: '5 − 2 = 3. Cinco menos dois é igual a três. O sinal − quer dizer “tirar”.', simples: '5 − 2 = 3.', balao: '5 − 2 = 3', cenario: 'escola',
+        { titulo: 'A conta inteira', texto: '5 − 2 = 3. Cinco menos dois é igual a três. O sinal − quer dizer “tirar”.', simples: '5 − 2 = 3.', cenario: 'escola',
           axi: { expressao: 'alegria', pose: 'celebrando' },
           elementos: [{ tipo: 'quadro', texto: '5 − 2 = 3', posicao: 'centro', escala: 1.45 }, { tipo: 'maca', quantidade: 3, x: 452, y: 316, escala: 0.62 }],
           labels: ['5 − 2 = 3'] },
@@ -854,18 +822,17 @@
     'fracao-laranja': {
       titulo: 'Fração: metade da laranja', contexto: 'matematica',
       etapas: [
-        { titulo: 'Uma laranja inteira', texto: 'Esta laranja está inteira: é 1 inteiro, sem corte nenhum.', simples: 'Laranja inteira.', balao: 'Um inteiro!', cenario: 'cozinha',
-          axi: { expressao: 'curiosidade', pose: 'segurando' },
+        { titulo: 'Uma laranja inteira', texto: 'Esta laranja está inteira: é 1 inteiro, sem corte nenhum.', simples: 'Laranja inteira.', cenario: 'padrao',
+          axi: { expressao: 'curiosidade', pose: 'apontando' },
           elementos: [{ tipo: 'laranja', x: 452, y: 214, escala: 1.55 }, { tipo: 'cartao', texto: '1', x: 340, y: 104, escala: 0.85 }], labels: ['inteiro'] },
-        { titulo: 'Corta bem no meio', texto: 'Corta a laranja em 2 partes do mesmo tamanho. Partes iguais são o segredo da fração.', simples: 'Corta em 2 partes iguais.', balao: 'Bem no meio!', cenario: 'cozinha',
+        { titulo: 'Corta bem no meio', texto: 'Corta a laranja em 2 partes do mesmo tamanho. Partes iguais são o segredo da fração.', simples: 'Corta em 2 partes iguais.', cenario: 'cozinha',
           axi: { expressao: 'concentracao', pose: 'fazendo' },
           elementos: [{ tipo: 'laranja', x: 452, y: 214, escala: 1.55 }, { tipo: 'seta', direcao: 'baixo', x: 452, y: 96, escala: 0.9 },
             { tipo: 'tesoura', x: 552, y: 140, escala: 0.85, opcional: true }], labels: ['2 partes iguais'] },
-        { titulo: 'Cada pedaço é metade', texto: 'Cada pedaço é 1 de 2 partes: escreve 1/2 e lê “um meio” ou “metade”.', simples: 'Cada pedaço é metade: 1/2.', balao: 'Metade = 1/2', cenario: 'cozinha',
-          axi: { expressao: 'descoberta', pose: 'apontando' },
-          elementos: [{ tipo: 'laranja-metade', x: 392, y: 196, escala: 1.35 }, { tipo: 'laranja-metade', x: 522, y: 196, escala: 1.35 },
-            { tipo: 'fracao', partes: 2, destacadas: 1, texto: '1/2', x: 452, y: 312, escala: 0.8 }], labels: ['metade', '1/2'] },
-        { titulo: 'Duas metades = 1 inteiro', texto: 'Junta as duas metades e a laranja volta a ser inteira: 1/2 + 1/2 = 1.', simples: 'Duas metades fazem 1 inteiro.', balao: '1/2 + 1/2 = 1', cenario: 'cozinha',
+        { titulo: 'Cada pedaço é metade', texto: 'Cada pedaço é 1 de 2 partes: escreve 1/2 e lê “um meio” ou “metade”.', simples: 'Cada pedaço é metade: 1/2.', cenario: 'cozinha',
+          axi: { expressao: 'descoberta', pose: 'metades', posicao: 'centro', escala: 1.18 },
+          elementos: [{ tipo: 'fracao', partes: 2, destacadas: 1, texto: '1/2', x: 522, y: 222, escala: 0.95 }], labels: ['metade', '1/2'] },
+        { titulo: 'Duas metades = 1 inteiro', texto: 'Junta as duas metades e a laranja volta a ser inteira: 1/2 + 1/2 = 1.', simples: 'Duas metades fazem 1 inteiro.', cenario: 'cozinha',
           axi: { expressao: 'alegria', pose: 'celebrando' },
           elementos: [{ tipo: 'laranja', x: 452, y: 206, escala: 1.4 }, { tipo: 'quadro', texto: '1/2 + 1/2 = 1', x: 452, y: 326, escala: 0.9 }], labels: ['1 inteiro'] },
       ],
@@ -1013,7 +980,7 @@
         'Este é só um desenho de apoio do Axi — a explicação continua no texto, e a AXIA pode explicar de outro jeito.',
       etapas: [{
         titulo: 'Desenho de apoio', texto: corta(texto, 280) || titulo,
-        simples: corta(titulo, 140), balao: 'Vamos por partes?',
+        simples: corta(titulo, 140),
         cenario: 'estudo', axi: { expressao: 'duvida', pose: 'pensando' },
         elementos: [{ tipo: 'interrogacao', posicao: 'centro', escala: 1.1 }],
         labels: [],
@@ -1242,7 +1209,7 @@
     ANIMACOES: ANIMACOES.slice(),
     DEMOS: Object.keys(DEMOS).map(id => ({ id, titulo: DEMOS[id].titulo,
       etapas: DEMOS[id].etapas.length, outros: (DEMOS[id].outros || []).length })),
-    axi, objeto: (nome, x, y, escala, cor) => OBJETOS[nome]
+    axi, simbolo: (x, y, escala) => simboloLivro(num(x, -200, 900, 0), num(y, -200, 700, 0), num(escala, 0.3, 6, 1)), objeto: (nome, x, y, escala, cor) => OBJETOS[nome]
       ? `<g transform="translate(${num(x, -200, 900, 0)} ${num(y, -200, 700, 0)}) scale(${num(escala, 0.2, 2.5, 1)})">${OBJETOS[nome](CORES[cor])}</g>` : '',
     cenario: nome => CENARIOS[nome] ? CENARIOS[nome]() : CENARIOS.padrao(),
     validarCena, comporCena, selecionar, detectar, extrairPassos,
