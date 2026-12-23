@@ -39,6 +39,9 @@ const SPECS = [
   ...require('./cursos-etapa6-lote-revisado'),
   ...require('./cursos-etapa6-administracao-empreendedorismo'),
   ...require('./cursos-etapa6-atendimento-profissoes'),
+  ...require('./cursos-etapa7-engenharia-exatas'),
+  ...require('./cursos-etapa7-humanas-tecnologia'),
+  ...require('./cursos-etapa7-games-outras'),
 ];
 /* Cursos completos de áreas diferentes liberados para validação da qualidade
    antes de expandir o catálogo inteiro. Os demais publicados são minicursos

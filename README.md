@@ -733,7 +733,7 @@ Login vale **180 dias** com renovação deslizante: token assinado em cookie `ax
 
 ## Etapa 5 · Vida prática
 
-15 cursos publicados: finanças pessoais e dinheiro sob controle, informática básica e celular sem medo, cidadania e direitos, documentos e serviços, comunicação, organização pessoal, saúde e bem-estar, primeiros cuidados, psicologia do dia a dia, cozinha básica, gastronomia em casa, maquiagem e violão. Saúde sem diagnóstico/dose, finanças sem recomendação personalizada e direitos como orientação geral com canais oficiais. Etapa 7 do lote retido continua fora do publicado.
+15 cursos publicados: finanças pessoais e dinheiro sob controle, informática básica e celular sem medo, cidadania e direitos, documentos e serviços, comunicação, organização pessoal, saúde e bem-estar, primeiros cuidados, psicologia do dia a dia, cozinha básica, gastronomia em casa, maquiagem e violão. Saúde sem diagnóstico/dose, finanças sem recomendação personalizada e direitos como orientação geral com canais oficiais.
 
 ## Etapa 6 · Formação profissional
 
@@ -748,5 +748,30 @@ fontes e licenças por curso/aula. Segurança: higiene/biossegurança e
 alergia em confeitaria e cílios, finanças e empreendedorismo sem promessa
 de lucro, direitos do consumidor e venda sem manipulação, privacidade e
 verificação no uso de IA, direitos de imagem/marca no design e
-acessibilidade/segurança básica na web. `games-mobile` (Etapa 7) segue
-retido fora do publicado.
+acessibilidade/segurança básica na web.
+
+## Etapa 7 · Conhecimentos especializados
+
+14 cursos publicados na etapa, 206 aulas; banco total com **77 cursos e
+1.088 aulas**, etapas 1–7 todas com cursos reais publicados. Entraram
+Engenharia na Prática (estruturas, materiais e projetos seguros, sem
+habilitar projetar/executar obra — norma e profissional habilitado quando
+obrigatório), Ciências Exatas Avançadas (cálculo, estatística e
+modelagem), Ciências Humanas Avançadas, Tecnologia Avançada (dados,
+segurança e sistemas), Inteligência Artificial Avançada, Pesquisa
+Científica e Leitura Acadêmica, Sustentabilidade, Clima e Território e
+`games-mobile` revisado como minicurso honesto (Mobile Legends: decisão,
+time e jogo saudável, sem promessa de elo, com respeito/anti-toxicidade,
+tempo de tela, sono, postura e segurança de conta), somados aos já
+publicados de IA no dia a dia, edição de vídeo, redes sociais, fotografia,
+streaming/lives e criação de jogos 2D. Conteúdo real progressivo, fontes
+acadêmicas e oficiais com licença por curso/aula, modalidades, exercícios
+corrigidos no servidor, prática, avaliação e explicações ilustradas sem IA.
+
+**Próximo planejamento depois do catálogo 1–7** (sem fingir pronto):
+experiência inicial “O que te trouxe até aqui?”, memória educacional,
+Caixa de Curiosidades, Central de Arquivos (21), Central de Integrações
+com levantamento técnico (22), offline/biblioteca local e motor local,
+certificados verificáveis, portfólio, conquistas, comunidade, Estúdio de
+Cursos e página inicial personalizável, na ordem combinada. Android só
+uma vez no final, compatibilidade preservada.

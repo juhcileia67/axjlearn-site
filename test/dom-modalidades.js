@@ -125,6 +125,7 @@ for (const arquivo of ['catalog.js', 'app.js', 'estudos.js', 'expansao.js', 'par
 (async () => {
   const r = await vm.runInContext(`(async () => {
     user = { id: 'u1', name: 'Teste', email: 'teste@exemplo.com' };
+    window.AXJ_CATALOG.courses.push({ id:'curso-ainda-nao-existe', area:'Teste', title:'Curso Futuro de Teste', level:'Começando', etapa:7, status:'em-desenvolvimento', lessons:null, desc:'Ainda sem conteúdo real.' });
     const M = window.AXJModalidades;
     const saida = {};
     saida.areas = [...new Set(M.cursos().map(c => c.area))];
@@ -154,8 +155,8 @@ for (const arquivo of ['catalog.js', 'app.js', 'estudos.js', 'expansao.js', 'par
     await M.carregarCurso('historia-brasil', true);
     saida.cursoHistoriaGate = views.curso('historia-brasil');
     /* curso em desenvolvimento: honesto, sem aula inventada */
-    saida.cursoDev = views.curso('games-mobile');
-    saida.aulaDev = views.aula('games-mobile|0|0');
+    saida.cursoDev = views.curso('curso-ainda-nao-existe');
+    saida.aulaDev = views.aula('curso-ainda-nao-existe|0|0');
     /* correção local só com gabarito; sem gabarito não inventa */
     const aulaNorm = M.normAula({ lesson: ${JSON.stringify(AULA)} }, null, 0, 0);
     saida.correcaoSemGabarito = M.corrigirLocal(aulaNorm, { ex1: '0', ex2: 'caixinha' });
@@ -179,7 +180,7 @@ for (const arquivo of ['catalog.js', 'app.js', 'estudos.js', 'expansao.js', 'par
     r.explorar.includes('Programação do Zero') && r.explorar.includes('História do Brasil sem Decoreba') &&
     r.explorar.includes('Conteúdo real disponível'));
   check('explorar: em desenvolvimento marcado, sem fingir pronto',
-    r.explorar.includes('Em desenvolvimento') && r.explorar.includes('Psicologia do Dia a Dia'));
+    r.explorar.includes('Em desenvolvimento') && r.explorar.includes('Curso Futuro de Teste'));
   check('explorar: busca + filtro área/nível', r.explorar.includes('id="mdBusca"') &&
     r.explorar.includes('id="mdNivel"') && r.explorar.includes('data-md-area="História"'));
   check('filtro por área funciona', r.explorarHistoria.includes('História do Brasil') &&

@@ -35,7 +35,7 @@ for (const [id, formato] of Object.entries(ANTIGOS)) {
     c && c.status === 'publicado' && c.formato === formato && c.lessonsCount >= 9 &&
     c.references.length >= 2 && c.finalAssessment.questions.length >= 6);
 }
-check('banco de conteúdo com 69 cursos publicados', COURSES.length === 69 && COURSES.every(c => c.status === 'publicado'));
+check('banco de conteúdo com 77 cursos publicados', COURSES.length === 77 && COURSES.every(c => c.status === 'publicado'));
 /* lote 3: 12 cursos reais de áreas que faltavam */
 const LOTE3 = { 'psicologia-dia':'curso-completo', 'historia-brasil':'curso-completo',
   'filosofia-e-sociedade':'curso-completo', 'marketing-digital':'curso-completo',
@@ -76,8 +76,6 @@ const idsCatalogo = require('fs').readFileSync(require('path').join(__dirname, '
   const etapa1 = COURSES.filter(c => c.etapa === 1).map(c => c.id);
   check('Etapa 1 completa: alfabetização, português, matemática, lógica',
     ['alfabetizacao-leitura-escrita', 'lingua-portuguesa', 'matematica-zero', 'raciocinio-logico-basico'].every(id => etapa1.includes(id)));
-  const lote4 = ['games-mobile'];
-  check('Etapa 7 do lote4 retida fora do publicado', lote4.every(id => !COURSES.some(c => c.id === id)));
   const etapa2 = COURSES.filter(c => c.etapa === 2);
   check('Etapa 2 completa: ciências, história, geografia, artes, redação e aprofundamento',
     ['escolar-ciencias','historia-brasil','historia-geral','geografia-basica','artes-basicas','desenho-zero','escolar-redacao','escrita','fundamentos-aprofundados'].every(id => etapa2.some(c => c.id === id)) &&
@@ -92,7 +90,13 @@ const idsCatalogo = require('fs').readFileSync(require('path').join(__dirname, '
       .every(id => etapa4.some(c => c.id === id && c.status === 'publicado' && c.formato === 'curso-completo' &&
         c.lessonsCount >= 16 && c.references.length >= 2)) &&
     etapa4.every(c => c.modules.flatMap(m => m.lessons).every(l => l.references.length >= 2)));
-  check('Etapa 7 segue retida: games-mobile fora do publicado', !COURSES.some(c => c.id === 'games-mobile'));
+  const etapa7 = COURSES.filter(c => c.etapa === 7);
+  check('Etapa 7 completa: engenharia, exatas/humanas avançadas, tecnologia/IA avançadas, pesquisa, sustentabilidade e games revisado',
+    ['engenharia-na-pratica-estruturas-materiais-projetos-seguros','ciencias-exatas-avancadas-calculo-estatistica-modelagem','ciencias-humanas-avancadas','tecnologia-avancada-dados-seguranca','inteligencia-artificial-avancada','pesquisa-cientifica-leitura-academica','sustentabilidade-clima-territorio','games-mobile','ia-no-dia-a-dia','edicao-video','redes-sociais','fotografia-com-celular','streaming-e-lives','criacao-de-jogos-2d']
+      .every(id => etapa7.some(c => c.id === id && c.status === 'publicado' && c.references.length >= 2)) &&
+    etapa7.length === 14 &&
+    etapa7.every(c => c.modules.flatMap(m => m.lessons).every(l => l.references.length >= 2 && l.images[0].altText)));
+  check('catálogo etapas 1-7 todas com cursos publicados', [1,2,3,4,5,6,7].every(e => COURSES.some(c => c.etapa === e && c.status === 'publicado')));
   const etapa6 = COURSES.filter(c => c.etapa === 6);
   check('Etapa 6 completa: administração, marketing, tecnologia, programação, design, empreendedorismo, atendimento e profissões',
     ['administracao-pequeno-negocio','empreendedorismo-do-zero','marketing-digital','marketing-conteudo','financas-negocio','tecnologia-planilhas','programacao-zero','programacao-web','criar-app-sem-codigo','ia-prompts','design-visual-basico','design-canva','atendimento-ao-cliente','vendas-sem-pressao','sobrancelhas','confeitaria','beleza-cilios','costura-do-zero']
@@ -110,7 +114,7 @@ const idsCatalogo = require('fs').readFileSync(require('path').join(__dirname, '
   check('Mãe, como faz?: categorias + canais oficiais + sem promessa falsa',
     ['Higiene e cuidados','Puberdade e corpo','Primeiro emprego','Relacionamentos e convivência','Emoções e dificuldades','Direitos, proteção e segurança','tel:190','tel:180','tel:100','5561996100180','5561996110100','Sair rápido','não apaga','contatos de confiança','SOS'].every(x => mae.includes(x)));
 }
-check('catálogo desenhado cobre os 69 reais', COURSES.every(c => idsCatalogo.includes(`id:'${c.id}'`)));
+check('catálogo desenhado cobre os 77 reais', COURSES.every(c => idsCatalogo.includes(`id:'${c.id}'`)));
 const areasValidacao = new Set(VALIDATION_IDS.map(id => COURSES.find(c => c.id === id).area));
 check('validação cobre áreas diferentes', areasValidacao.size >= 3);
 
@@ -130,7 +134,7 @@ async function main() {
   try {
     for (let i = 0; i < 50; i++) { try { const h = await req('GET', '/api/health'); if (h.data.ok) break; } catch {} await sleep(100); }
     const health = await req('GET', '/api/health');
-    check('health anuncia banco de conteúdo', health.data.conteudo && health.data.conteudo.cursosPublicados >= 69);
+    check('health anuncia banco de conteúdo', health.data.conteudo && health.data.conteudo.cursosPublicados >= 77);
     check('catálogo sem login é recusado', (await req('GET', '/api/content/catalog')).status === 401);
     const reg = await req('POST', '/api/auth/register', { name: 'Teste', email: 'teste@exemplo.com', password: 'senha-teste-123' });
     check('conta criada', reg.status === 201);
