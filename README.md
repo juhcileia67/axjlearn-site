@@ -726,3 +726,11 @@ SOS nativo do Android. Sem promessa de sigilo absoluto, atendimento humano
 próprio ou acionamento automático; não substitui profissionais/emergência.
 SOS avançado só em etapa específica com pesquisa de
 segurança/privacidade/validação.
+
+## Sessão persistente (não deslogar ao fechar)
+
+Login vale **180 dias** com renovação deslizante: token assinado em cookie `axj_session` (HttpOnly, SameSite=Lax, Secure em produção, Max-Age + Expires). Sobrevive a fechar/reabrir, reinício e deploy mesmo se a tabela de sessões do JSON sumir, desde que a conta exista e o `SESSION_SECRET` do painel Render seja **estável** (não trocar/regenerar, senão todo mundo desloga). Logout manual revoga o token. Sessão antiga é convertida automaticamente. Bearer do Android não muda.
+
+## Etapa 5 · Vida prática
+
+15 cursos publicados: finanças pessoais e dinheiro sob controle, informática básica e celular sem medo, cidadania e direitos, documentos e serviços, comunicação, organização pessoal, saúde e bem-estar, primeiros cuidados, psicologia do dia a dia, cozinha básica, gastronomia em casa, maquiagem e violão. Saúde sem diagnóstico/dose, finanças sem recomendação personalizada e direitos como orientação geral com canais oficiais. Etapas 6–7 do lote retido continuam fora do publicado.

@@ -129,6 +129,35 @@
     costura: () => `<path d="M90 150 C170 80 250 190 330 105" fill="none" stroke="${C.acento}" stroke-width="5" stroke-dasharray="10 8"/>` +
       `<path d="M330 105 L395 60" stroke="${C.suave}" stroke-width="6" stroke-linecap="round"/><circle cx="382" cy="70" r="10" fill="none" stroke="${C.suave}" stroke-width="4"/>` +
       T(240, 198, 'pontos iguais seguram o tecido sem repuxar', 14, C.suave, 500),
+    computador: () => `<rect x="95" y="38" width="290" height="150" rx="14" fill="${C.tinta}"/>` +
+      `<rect x="115" y="58" width="250" height="110" rx="8" fill="#bfe3f2"/>` +
+      `<rect x="135" y="78" width="130" height="14" rx="7" fill="${C.acento}"/><rect x="135" y="106" width="190" height="12" rx="6" fill="#fff"/><rect x="135" y="130" width="150" height="12" rx="6" fill="#fff"/>` +
+      `<path d="M200 208 H280 M240 188 V208" stroke="${C.tinta}" stroke-width="8" stroke-linecap="round"/>` +
+      T(240, 218, '', 1),
+    balanca: () => `<path d="M240 35 V170 M150 70 H330" stroke="${C.tinta}" stroke-width="7" stroke-linecap="round"/>` +
+      `<circle cx="240" cy="35" r="12" fill="${C.ouro}"/>` +
+      `<path d="M150 70 L112 128 M150 70 L188 128 M105 128 a45 18 0 0 0 90 0Z" fill="none" stroke="${C.violeta}" stroke-width="5"/>` +
+      `<path d="M330 70 L292 128 M330 70 L368 128 M285 128 a45 18 0 0 0 90 0Z" fill="none" stroke="${C.verde}" stroke-width="5"/>` +
+      `<rect x="185" y="178" width="110" height="14" rx="7" fill="${C.tinta}"/>` +
+      T(240, 212, 'direito e dever andam em equilíbrio', 14, C.suave, 500),
+    conversa: () => `<path d="M70 55 h190 a18 18 0 0 1 18 18 v55 a18 18 0 0 1 -18 18 h-95 l-45 38 v-38 h-50 a18 18 0 0 1 -18 -18 v-55 a18 18 0 0 1 18 -18Z" fill="${C.verde}"/>` +
+      `<path d="M255 105 h155 a18 18 0 0 1 18 18 v45 a18 18 0 0 1 -18 18 h-35 v32 l-42 -32 h-78 a18 18 0 0 1 -18 -18 v-45 a18 18 0 0 1 18 -18Z" fill="${C.violeta}" opacity=".88"/>` +
+      [0,1,2].map(i=>`<circle cx="${125+i*42}" cy="100" r="11" fill="#fff"/>`).join('') +
+      [0,1].map(i=>`<circle cx="${305+i*42}" cy="145" r="10" fill="#fff"/>`).join('') +
+      T(240, 212, 'falar e escutar, um de cada vez', 14, C.suave, 500),
+    agenda: () => `<rect x="130" y="35" width="220" height="160" rx="14" fill="#fff" stroke="${C.suave}" stroke-width="3"/>` +
+      `<rect x="130" y="35" width="220" height="42" rx="14" fill="${C.acento}"/>` + T(240, 63, 'semana', 17, '#fff') +
+      [0,1,2].map(i=>`<rect x="155" y="${95+i*32}" width="18" height="18" rx="5" fill="none" stroke="${C.verde}" stroke-width="4"/>`+(i<2?`<path d="M158 ${104+i*32} l5 5 l9 -10" stroke="${C.verde}" stroke-width="4" fill="none" stroke-linecap="round"/>`:'')+`<rect x="188" y="${99+i*32}" width="${120-i*22}" height="11" rx="5" fill="#cfc6b8"/>`).join('') +
+      T(240, 212, 'anotar e marcar feito libera a cabeça', 14, C.suave, 500),
+    saude: () => `<path d="M240 185 C150 130 140 62 190 45 C222 35 240 58 240 75 C240 58 258 35 290 45 C340 62 330 130 240 185Z" fill="${C.acento}"/>` +
+      `<path d="M165 112 H215 L232 82 L252 140 L268 112 H315" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>` +
+      T(240, 212, 'sono, movimento e comida cuidam do corpo', 14, C.suave, 500),
+    maquiagem: () => `<circle cx="205" cy="105" r="68" fill="#ffe0b3" stroke="${C.ouro}" stroke-width="4"/>` +
+      `<circle cx="182" cy="92" r="7" fill="${C.tinta}"/><circle cx="228" cy="92" r="7" fill="${C.tinta}"/>` +
+      `<path d="M168 78 Q182 68 196 78 M214 78 Q228 68 242 78" fill="none" stroke="${C.violeta}" stroke-width="5" stroke-linecap="round"/>` +
+      `<path d="M188 132 Q205 122 222 132 Q205 146 188 132Z" fill="${C.acento}"/>` +
+      `<rect x="318" y="92" width="34" height="78" rx="8" fill="${C.tinta}"/><path d="M326 92 V62 a9 12 0 0 1 18 0 V92Z" fill="${C.acento}"/>` +
+      T(240, 205, 'pouco produto, pele limpa e seu rosto em destaque', 14, C.suave, 500),
     conceitos: labels => {
       const nos = (labels || []).slice(0, 4);
       return nos.map((l, i) => {
@@ -142,6 +171,12 @@
   };
 
   const REGRAS = [
+    [/informatica|arquivo|pasta|navegador|e-mail|email|senha|golpe digital|teclado|mouse/, 'computador', 'Computador com janela aberta: arquivos e texto organizados na tela.'],
+    [/cidadania|direito do consumidor|constituicao|voto|defensoria|procon|servico publico/, 'balanca', 'Balança em equilíbrio: direitos e deveres lado a lado.'],
+    [/comunicacao|conversa|escuta|feedback|reuniao|apresentacao|conflito|limite.*falar|dizer nao/, 'conversa', 'Dois balões de conversa: falar e escutar um de cada vez.'],
+    [/organizacao|agenda|rotina|prioridade|tarefa|habito|revisao semanal|planejar/, 'agenda', 'Agenda da semana com tarefas marcadas como feitas.'],
+    [/saude|bem-estar|sono|exercicio|movimento|vacina|prevencao|remedio|descanso/, 'saude', 'Coração com linha de batimento: cuidar do corpo todo dia.'],
+    [/maquiagem|batom|base|rimel|pele.*rosto|blush/, 'maquiagem', 'Rosto com maquiagem leve e batom ao lado.'],
     [/fracao|metade|quarto|racional/, 'fracao', 'Um inteiro dividido em partes iguais, com um quarto destacado.'],
     [/geometria|perimetro|area|volume|angulo|triangulo|retangulo|circulo/, 'geometria', 'Formas geométricas básicas para reconhecer lados, curvas e medidas.'],
     [/grafico|media|mediana|estatistica|tabela de dados/, 'grafico', 'Gráfico de barras: quanto maior a barra, maior a quantidade.'],
@@ -303,7 +338,8 @@
   const OBJ_POR_CENA = { panela: 'panela', dinheiro: 'dinheiro', documento: 'documento', planta: 'planta',
     escudo: 'escudo', codigo: 'computador', camera: 'celular', musica: 'musica', arte: 'pincel',
     higiene: 'agua', casa: 'chave', mapa: 'globo', circuito: 'lampada', energia: 'lampada',
-    emocao: 'coracao', pessoas: 'coracao', emprego: 'documento', roupa: 'agua', costura: 'ferramenta' };
+    emocao: 'coracao', pessoas: 'coracao', emprego: 'documento', roupa: 'agua', costura: 'ferramenta',
+    computador: 'computador', balanca: 'escudo', conversa: 'coracao', agenda: 'relogio', saude: 'coracao', maquiagem: 'pincel' };
 
   /* Cenários leves de fundo (480×240), atrás do conteúdo. */
   const CENARIOS = {

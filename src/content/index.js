@@ -33,6 +33,9 @@ const SPECS = [
   ...require('./cursos-etapa3-fisica-quimica'),
   ...require('./cursos-etapa3-biologia-enem'),
   ...require('./cursos-etapa4-idiomas'),
+  ...require('./cursos-etapa5-informatica-cidadania'),
+  ...require('./cursos-etapa5-comunicacao-organizacao'),
+  ...require('./cursos-etapa5-saude-vida'),
 ];
 /* Cursos completos de áreas diferentes liberados para validação da qualidade
    antes de expandir o catálogo inteiro. Os demais publicados são minicursos
@@ -86,6 +89,11 @@ const ETAPA_POR_CURSO = {
   'gastronomia-casa': 5,
   'maquiagem': 5,
   'musica-violao': 5,
+  'informatica-basica': 5,
+  'cidadania-direitos': 5,
+  'comunicacao-dia-a-dia': 5,
+  'organizacao-pessoal': 5,
+  'saude-bem-estar': 5,
   'sobrancelhas': 6,
   'marketing-digital': 6,
   'marketing-conteudo': 6,

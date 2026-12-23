@@ -33,6 +33,9 @@ const casos = [
   ['Alfabetização: sons das letras', 'letras'], ['Mapa e território', 'mapa'],
   ['Átomo e tabela periódica', 'atomo'], ['Higiene das mãos', 'higiene'],
   ['Geometria: área do retângulo', 'geometria'], ['Direitos e proteção', 'escudo'],
+  ['Informática básica: arquivos e pastas', 'computador'], ['Cidadania e direitos do consumidor', 'balanca'],
+  ['Comunicação: escuta e conversa difícil', 'conversa'], ['Organização pessoal: agenda e prioridades', 'agenda'],
+  ['Saúde e bem-estar: sono e movimento', 'saude'], ['Maquiagem leve pro dia a dia', 'maquiagem'],
 ];
 for (const [titulo, cena] of casos)
   check('cena de "' + titulo + '" = ' + cena, IMG.escolher(titulo, []).cena === cena);

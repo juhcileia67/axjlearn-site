@@ -154,8 +154,8 @@ for (const arquivo of ['catalog.js', 'app.js', 'estudos.js', 'expansao.js', 'par
     await M.carregarCurso('historia-brasil', true);
     saida.cursoHistoriaGate = views.curso('historia-brasil');
     /* curso em desenvolvimento: honesto, sem aula inventada */
-    saida.cursoDev = views.curso('psicologia-dia');
-    saida.aulaDev = views.aula('psicologia-dia|0|0');
+    saida.cursoDev = views.curso('ia-prompts');
+    saida.aulaDev = views.aula('ia-prompts|0|0');
     /* correção local só com gabarito; sem gabarito não inventa */
     const aulaNorm = M.normAula({ lesson: ${JSON.stringify(AULA)} }, null, 0, 0);
     saida.correcaoSemGabarito = M.corrigirLocal(aulaNorm, { ex1: '0', ex2: 'caixinha' });

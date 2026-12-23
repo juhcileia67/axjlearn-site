@@ -111,7 +111,7 @@ function mostrarSync() {
   pill.title = syncEstado === 'offline' ? 'Sem conexão agora. Suas coisas estão guardadas neste aparelho e sobem quando a internet voltar.' : 'Progresso, anotações, projetos e preferências ligados à sua conta.';
 }
 async function api(path, opts) {
-  const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...(opts || {}) });
+  const r = await fetch(path, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...(opts || {}) });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(data.erro || data.error || 'Algo deu errado. Tenta de novo.'); e.status = r.status; throw e; }
   return data;
@@ -1913,6 +1913,7 @@ async function handleGoogleCredential(response) {
   }
 }
 async function afterLogin(d) {
+  try { if (user) localStorage.setItem('axjlearn-conta-hint', user.name.split(' ')[0]); } catch {}
   await pullSync();
   await Promise.all([carregarConversas(), carregarMemoria(),
     typeof carregarEstudos === 'function' ? carregarEstudos() : Promise.resolve()]);
@@ -1946,6 +1947,7 @@ async function showReturnToApp(pairing) {
   render();
 }
 async function sairDaConta() {
+  try { localStorage.removeItem('axjlearn-conta-hint'); } catch {}
   await api('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
   user = null; view = 'apresentacao'; param = null;
   contextoAtual = { modo: 'cotidiano', tela: 'apresentacao' };
@@ -2020,6 +2022,16 @@ $('#temaBtn').onclick = () => aplicarTema(temaAtual() === 'escuro' ? 'claro' : '
 aplicarTema(temaAtual(), false);
 window.addEventListener('scroll', () => { const t = $('#topo'); if (t) t.classList.toggle('rolou', window.scrollY > 24); }, { passive: true });
 
+/* Sessão persistente: cold start/rede lenta não pode parecer logout.
+   Tenta /api/me algumas vezes antes de concluir que não há conta. */
+async function buscarMeComRetry() {
+  let ultimoErro = null;
+  for (let i = 0; i < 4; i++) {
+    try { return await api('/api/me'); }
+    catch (e) { ultimoErro = e; await new Promise(r => setTimeout(r, 1200 * (i + 1))); }
+  }
+  throw ultimoErro || new Error('sem conexão');
+}
 initBolha();
 let bootResolvido = false;
 const bootTimer = setTimeout(() => {
@@ -2029,8 +2041,10 @@ const bootTimer = setTimeout(() => {
 }, 1400);
 (async () => {
   try {
-    const me = await api('/api/me');
-    user = me.user; axiaLigada = !!me.axiaLigada; googleLigado = !!me.googleLigado;
+    const me = await buscarMeComRetry();
+    user = me.user;
+    try { if (user) localStorage.setItem('axjlearn-conta-hint', user.name.split(' ')[0]); else localStorage.removeItem('axjlearn-conta-hint'); } catch {}
+    axiaLigada = !!me.axiaLigada; googleLigado = !!me.googleLigado;
     if (user) {
       await pullSync();
       await Promise.all([carregarConversas(), carregarMemoria(),

@@ -13,7 +13,7 @@
 const crypto = require('crypto');
 const { META_PATTERNS } = require('./anti-meta');
 
-const CONTENT_VERSION = '2026-12-23.8';
+const CONTENT_VERSION = '2026-12-23.9';
 const UPDATED_AT = '2026-12-23';
 const AUTHOR = 'AXJ Creative — conteúdo autoral AXJLearn';
 const OWN_LICENSE = 'Conteúdo próprio AXJLearn (uso dentro da plataforma); referências externas seguem a licença indicada em cada uma';

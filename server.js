@@ -22,7 +22,7 @@ const AXIA_TIMEOUT_MS = Math.min(120000, Math.max(1000, Number(process.env.AXIA_
 const AXIA_RATE_LIMIT = Math.min(1000, Math.max(1, Number(process.env.AXIA_RATE_LIMIT_PER_10MIN) || 60));
 const DATABASE_URL_CONFIGURED = Boolean(String(process.env.DATABASE_URL || '').trim());
 const SCHEMA_VERSION = 6;
-const ASSET_VERSION = '20261223-16';
+const ASSET_VERSION = '20261223-17';
 const { createStudies } = require('./src/studies');
 const { createExpansion } = require('./src/expansion');
 const { createParte2 } = require('./src/parte2');
@@ -70,7 +70,7 @@ const emptyState = () => ({ profile: {}, preferences: {}, progress: {}, saved: [
 let db = { schemaVersion: SCHEMA_VERSION, users: [], sessions: [], pairingCodes: [], devices: [] };
 function migrateDb(raw) {
   const out = raw && typeof raw === 'object' ? raw : {};
-  for (const k of ['users', 'sessions', 'pairingCodes', 'devices']) if (!Array.isArray(out[k])) out[k] = [];
+  for (const k of ['users', 'sessions', 'pairingCodes', 'devices', 'revokedSessions']) if (!Array.isArray(out[k])) out[k] = [];
   for (const u of out.users) {
     if (!u || typeof u !== 'object') continue;
     u.state = { ...emptyState(), ...(u.state && typeof u.state === 'object' ? u.state : {}) };
@@ -199,14 +199,73 @@ function cookies(req) {
   String(req.headers.cookie || '').split(';').forEach(p => { const i = p.indexOf('='); if (i > 0) out[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim()); });
   return out;
 }
-function sessionCookie(value, maxAge) {
-  return `axj_session=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}` + (IS_PROD ? '; Secure' : '');
+/* Sessão persistente: token assinado (HMAC com SESSION_SECRET estável do
+   painel) válido por 180 dias com renovação deslizante. Sobrevive a
+   deploy/reinício mesmo se a tabela de sessões do JSON sumir, desde que a
+   conta exista. Logout revoga o jti; sessão antiga opaca é aceita e
+   convertida. Senha nunca vai no cookie. */
+const SESSION_DAYS = 180;
+const SESSION_MS = SESSION_DAYS * 24 * 3600e3;
+const b64u = b => Buffer.from(b).toString('base64url');
+const sessionSig = payload => crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+function makeSessionToken(user) {
+  const now = Date.now();
+  const payload = b64u(JSON.stringify({ uid: user.id, email: user.email, iat: now,
+    exp: now + SESSION_MS, jti: crypto.randomBytes(12).toString('hex'),
+    ver: user.sessionVersion || 0 }));
+  return 'v2.' + payload + '.' + sessionSig(payload);
 }
-function currentUser(req) {
+function parseSessionToken(raw) {
+  const parts = String(raw || '').split('.');
+  if (parts.length !== 3 || parts[0] !== 'v2') return null;
+  const expected = Buffer.from(sessionSig(parts[1]));
+  const given = Buffer.from(parts[2]);
+  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    if (!data.uid || !data.exp || data.exp <= Date.now()) return null;
+    if ((db.revokedSessions || []).some(r => r.jtiHash === sha256(data.jti || ''))) return null;
+    return data;
+  } catch { return null; }
+}
+function sessionCookie(req, value, maxAge) {
+  const secure = IS_PROD || String(req && req.headers && req.headers['x-forwarded-proto'] || '').includes('https');
+  const expires = new Date(Date.now() + maxAge * 1000).toUTCString();
+  return `axj_session=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}; Expires=${expires}` + (secure ? '; Secure' : '');
+}
+function sessionUser(req) {
   const raw = cookies(req).axj_session;
   if (!raw) return null;
+  const data = parseSessionToken(raw);
+  if (data) {
+    const user = db.users.find(u => u.id === data.uid) || db.users.find(u => u.email === data.email);
+    if (!user || (user.sessionVersion || 0) !== (data.ver || 0)) return null;
+    return { user, data, legacy: false };
+  }
   const s = db.sessions.find(x => x.tokenHash === sha256(raw + SESSION_SECRET) && x.expiresAt > Date.now());
-  return s ? db.users.find(u => u.id === s.userId) || null : null;
+  const user = s ? db.users.find(u => u.id === s.userId) : null;
+  return user ? { user, data: null, legacy: true } : null;
+}
+function currentUser(req) {
+  const found = sessionUser(req);
+  return found ? found.user : null;
+}
+/* Renovação deslizante + upgrade de sessão antiga: qualquer resposta com
+   sessão válida perto de vencer (ou antiga) devolve cookie novo de 180 dias,
+   sem a pessoa perceber. Logout/login têm Set-Cookie próprio e vencem. */
+function attachSessionRenewal(req, res) {
+  if (!String(req.url || '').startsWith('/api/')) return;
+  const found = sessionUser(req);
+  if (!found) return;
+  const needs = found.legacy || !found.data || found.data.exp - Date.now() < 150 * 24 * 3600e3;
+  if (!needs) return;
+  const cookie = sessionCookie(req, makeSessionToken(found.user), SESSION_DAYS * 24 * 3600);
+  const writeHead = res.writeHead.bind(res);
+  res.writeHead = (status, headers) => {
+    const h = { ...(headers || {}) };
+    if (!Object.keys(h).some(k => k.toLowerCase() === 'set-cookie')) h['Set-Cookie'] = cookie;
+    return writeHead(status, h);
+  };
 }
 function deviceUser(req) {
   const auth = String(req.headers.authorization || '');
@@ -355,10 +414,14 @@ function applyMemory(user, raw) {
 }
 
 function startSession(user) {
-  const t = token();
-  db.sessions.push({ tokenHash: sha256(t + SESSION_SECRET), userId: user.id, expiresAt: Date.now() + 30 * 24 * 3600e3 });
+  const t = makeSessionToken(user);
+  const data = parseSessionToken(t);
+  db.sessions = db.sessions.filter(x => x.expiresAt > Date.now()).slice(-500);
+  db.sessions.push({ tokenHash: sha256(t + SESSION_SECRET), jtiHash: sha256(data.jti),
+    userId: user.id, expiresAt: data.exp });
   return t;
 }
+function persistNow() { clearTimeout(saveTimer); try { saveDbNow(); } catch (e) { console.error('[AXJLearn] erro ao salvar banco:', e.message); } }
 function createPairingCode(user) {
   const code = String(crypto.randomInt(100000, 1000000));
   db.pairingCodes = db.pairingCodes.filter(p => p.userId !== user.id && p.expiresAt > Date.now());
@@ -941,6 +1004,7 @@ async function api(req, res, url) {
     axiaLigada: axiaConfigured(), googleLigado: Boolean(GOOGLE_CLIENT_ID),
     axia: axiaStatus(),
     google: { configured: Boolean(GOOGLE_CLIENT_ID) },
+    sessao: { persistente: true, dias: SESSION_DAYS, renovacaoDeslizante: true, segredoEstavelConfigurado: Boolean(process.env.SESSION_SECRET) },
     studies: { area: 'Já estou estudando / Modo Imersão — Meus Estudos', limits: studiesApi.publicLimits() },
     expansion: { parte: 1, area: 'Diagnóstico inicial, perfil inteligente, mapa de aprendizagem e radar de dificuldades', limits: expansionApi.LIMITS },
     conteudo: { etapa: 1, area: 'Banco de conteúdo educacional, cursos reais, modalidades e curadoria com fontes/licenças',
@@ -966,8 +1030,8 @@ async function api(req, res, url) {
     const user = { id: crypto.randomUUID(), name, email, passwordHash: hashPassword(password), createdAt: Date.now(), state: emptyState(), conversations: [], memory: { enabled: false, items: [], updatedAt: null }, studies: studiesApi.emptyStudies(), expansion: expansionApi.emptyExpansion(), parte2: parte2Api.emptyParte2(), content: contentApi.emptyContent() };
     db.users.push(user);
     const t = startSession(user);
-    saveDb();
-    return sendJson(req, res, 201, { user: publicUser(user) }, { 'Set-Cookie': sessionCookie(t, 30 * 24 * 3600) });
+    persistNow();
+    return sendJson(req, res, 201, { user: publicUser(user) }, { 'Set-Cookie': sessionCookie(req, t, SESSION_DAYS * 24 * 3600) });
   }
 
   if (route === '/api/auth/login' && req.method === 'POST') {
@@ -978,8 +1042,8 @@ async function api(req, res, url) {
     if (user && !user.passwordHash && user.googleSub) return sendJson(req, res, 401, { erro: 'Essa conta entra com o Google. Toca em “Entrar com Google”.' });
     if (!user || !checkPassword(String(b.password || ''), user.passwordHash)) return sendJson(req, res, 401, { erro: 'E-mail ou senha não conferem.' });
     const t = startSession(user);
-    saveDb();
-    return sendJson(req, res, 200, { user: publicUser(user) }, { 'Set-Cookie': sessionCookie(t, 30 * 24 * 3600) });
+    persistNow();
+    return sendJson(req, res, 200, { user: publicUser(user) }, { 'Set-Cookie': sessionCookie(req, t, SESSION_DAYS * 24 * 3600) });
   }
 
   if (route === '/api/auth/google/config' && req.method === 'GET') {
@@ -1007,15 +1071,21 @@ async function api(req, res, url) {
     }
     const t = startSession(user);
     const pairing = b.returnToApp ? createPairingCode(user) : null;
-    saveDb();
-    return sendJson(req, res, 200, { user: publicUser(user), ...(pairing ? { pairing } : {}) }, { 'Set-Cookie': sessionCookie(t, 30 * 24 * 3600) });
+    persistNow();
+    return sendJson(req, res, 200, { user: publicUser(user), ...(pairing ? { pairing } : {}) }, { 'Set-Cookie': sessionCookie(req, t, SESSION_DAYS * 24 * 3600) });
   }
 
   if (route === '/api/auth/logout' && req.method === 'POST') {
     const raw = cookies(req).axj_session;
+    const data = parseSessionToken(raw);
+    if (data) {
+      if (!Array.isArray(db.revokedSessions)) db.revokedSessions = [];
+      db.revokedSessions = db.revokedSessions.filter(r => r.expiresAt > Date.now()).slice(-1000);
+      db.revokedSessions.push({ jtiHash: sha256(data.jti || ''), expiresAt: data.exp });
+    }
     if (raw) db.sessions = db.sessions.filter(s => s.tokenHash !== sha256(raw + SESSION_SECRET));
-    saveDb();
-    return sendJson(req, res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
+    persistNow();
+    return sendJson(req, res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, '', 0) });
   }
 
   if (route === '/api/me') {
@@ -1407,6 +1477,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   try {
+    attachSessionRenewal(req, res);
     if (url.pathname.startsWith('/api/')) await api(req, res, url);
     else serveStatic(req, res, url);
   } catch (e) {
