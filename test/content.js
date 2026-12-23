@@ -24,6 +24,17 @@ for (const id of VALIDATION_IDS) {
   check(`validação ${id}: curso completo publicado e substancial`,
     c && c.formato === 'curso-completo' && c.status === 'publicado' && c.lessonsCount >= 12 && c.modules.length >= 4);
 }
+/* incremento 2: 8 cursos antigos restantes com conteúdo real */
+const ANTIGOS = { 'enem-matematica':'curso-completo', 'concursos-portugues':'curso-completo',
+  'ingles-dia':'curso-completo', 'sobrancelhas':'curso-completo', 'dinheiro-controle':'minicurso',
+  'culinaria-basica':'curso-completo', 'escrita':'curso-completo', 'primeiros-socorros':'minicurso' };
+for (const [id, formato] of Object.entries(ANTIGOS)) {
+  const c = COURSES.find(x => x.id === id);
+  check(`antigo ${id}: publicado, ${formato}, substancial`,
+    c && c.status === 'publicado' && c.formato === formato && c.lessonsCount >= 9 &&
+    c.references.length >= 2 && c.finalAssessment.questions.length >= 6);
+}
+check('banco de conteúdo com 19 cursos publicados', COURSES.length === 19 && COURSES.every(c => c.status === 'publicado'));
 const areasValidacao = new Set(VALIDATION_IDS.map(id => COURSES.find(c => c.id === id).area));
 check('validação cobre áreas diferentes', areasValidacao.size >= 3);
 
@@ -43,7 +54,7 @@ async function main() {
   try {
     for (let i = 0; i < 50; i++) { try { const h = await req('GET', '/api/health'); if (h.data.ok) break; } catch {} await sleep(100); }
     const health = await req('GET', '/api/health');
-    check('health anuncia banco de conteúdo', health.data.conteudo && health.data.conteudo.cursosPublicados >= 10);
+    check('health anuncia banco de conteúdo', health.data.conteudo && health.data.conteudo.cursosPublicados >= 19);
     check('catálogo sem login é recusado', (await req('GET', '/api/content/catalog')).status === 401);
     const reg = await req('POST', '/api/auth/register', { name: 'Teste', email: 'teste@exemplo.com', password: 'senha-teste-123' });
     check('conta criada', reg.status === 201);
