@@ -697,9 +697,16 @@ armazenamento com referências → atualização. A tela de fontes mostra
 disponibilidade, confiabilidade, licença e integração real de cada fonte,
 sem simular integração.
 
-Lote de 16 cursos de etapas posteriores já escrito localmente
-(`cursos-lote4-*.js`) fica **retido**, fora do catálogo publicado, até a
-etapa de cada um chegar e passar por nova revisão.
+**Etapa 2 concluída/revisada:** Ciências da Escola, História do Brasil,
+História Geral, Geografia: o Lugar Onde Vivemos, Artes: Criar, Ver e
+Sentir, Desenho do Zero, Redação Escolar e ENEM, Escrever Bem e
+Fundamentos Aprofundados: Português e Matemática — conteúdo real
+progressivo para crianças, adolescentes e adultos, referências BNCC e
+prioritárias por curso/aula, modalidades, exercícios corrigidos no
+servidor, prática e avaliação sem IA. História Geral e Redação foram
+revisadas e liberadas do lote retido por serem da Etapa 2; os 14 cursos
+restantes de etapas posteriores (`cursos-lote4-*.js`) seguem **retidos**,
+fora do catálogo publicado, até a etapa de cada um chegar.
 
 ## “Mãe, como faz?” e proteção
 

@@ -24,6 +24,10 @@ const SPECS = [
   ...require('./cursos-lote3-idioma-arte'),
   ...require('./cursos-lote3-escola-vida'),
   ...require('./cursos-etapa1-fundamentos'),
+  ...require('./cursos-etapa2-historia-redacao'),
+  ...require('./cursos-etapa2-geografia'),
+  ...require('./cursos-etapa2-artes'),
+  ...require('./cursos-etapa2-aprofundamento'),
 ];
 /* Cursos completos de áreas diferentes liberados para validação da qualidade
    antes de expandir o catálogo inteiro. Os demais publicados são minicursos
@@ -47,6 +51,9 @@ const ETAPA_POR_CURSO = {
   'desenho-zero': 2,
   'historia-geral': 2,
   'escolar-redacao': 2,
+  'geografia-basica': 2,
+  'artes-basicas': 2,
+  'fundamentos-aprofundados': 2,
   'enem-matematica': 3,
   'concursos-portugues': 3,
   'filosofia-e-sociedade': 3,

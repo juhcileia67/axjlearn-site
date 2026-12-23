@@ -196,7 +196,7 @@ module.exports = [
   ementa: 'Revisão completa e crítica da história do Brasil sem decoreba de datas soltas: povos originários e chegada europeia, colonização, escravidão e resistência, independência e Império, República, Era Vargas e ditadura, redemocratização e Brasil atual. Cada período é estudado por causas e consequências, interesses em jogo e leitura crítica de fontes, para entender como o passado explica desigualdades, instituições e debates do presente.',
   objetivos: ['Explicar como viviam os povos originários antes da chegada europeia', 'Relacionar colonização, economia de exportação e trabalho escravizado', 'Reconhecer resistência indígena e negra como parte central da história', 'Explicar a independência e o Império sem mito de herói único', 'Comparar República Velha, Era Vargas e ditadura em direitos e poder', 'Entender a redemocratização e a Constituição de 1988', 'Ler fonte histórica perguntando quem fez, quando e para quê', 'Ligar passado e presente com causas e consequências, não com decoreba'],
   pre: ['nenhum — revisão do zero, com ou sem base da escola', 'curiosidade para perguntar quem ganhou e quem perdeu em cada época'],
-  cargaHoras: 10, refs: ['ibge', 'biblioteca-nacional', 'wikipedia'],
+  cargaHoras: 10, refs: ['bncc', 'ibge-educa', 'ibge', 'biblioteca-nacional', 'portal-professor', 'educapes', 'wikipedia'],
   keywords: ['história do brasil', 'povos originários', 'colonização', 'escravidão', 'independência', 'império', 'república', 'era vargas', 'ditadura', 'constituição de 1988'],
   modules: [
     M('Povos originários e chegada europeia', 'O Brasil que já existia, o encontro com os portugueses e os primeiros interesses coloniais.', [

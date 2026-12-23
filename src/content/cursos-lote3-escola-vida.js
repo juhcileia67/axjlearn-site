@@ -200,7 +200,7 @@ module.exports = [
   ementa: 'Curso completo de ciências em linguagem clara: como a ciência descobre as coisas testando ideias em vez de só acreditar; do que a matéria é feita e como ela muda de estado; como o corpo humano funciona por dentro, da célula aos sistemas; como os seres vivos se relacionam entre si e com o ambiente; como a Terra, a água e o clima funcionam como um sistema só; e os fundamentos de energia, força e eletricidade, com segurança para lidar com tomada, fio e aparelho em casa. Cada aula liga o conteúdo da escola com uma situação que você já viu na vida.',
   objetivos: ['Explicar como uma ideia vira conhecimento científico testado, e não só opinião', 'Reconhecer estados da matéria e mudanças do dia a dia, como gelo derretendo e água fervendo', 'Descrever como os principais sistemas do corpo humano trabalham juntos', 'Entender cadeia alimentar, habitat e o papel de cada ser vivo no ambiente', 'Explicar o ciclo da água e por que o clima muda entre lugares e estações', 'Usar eletricidade em casa com segurança, sabendo onde mora o perigo'],
   pre: ['nenhum — feito para quem quer entender a matéria da escola sem vergonha de perguntar'],
-  cargaHoras: 18, refs: ['openstax-science', 'mec', 'wikipedia'],
+  cargaHoras: 18, refs: ['bncc', 'mec', 'portal-professor', 'educapes', 'openstax-science', 'khan-academy', 'wikipedia'],
   keywords: ['ciências', 'corpo humano', 'meio ambiente', 'ciclo da água', 'eletricidade', 'método científico', 'escola'],
   modules: [
     M('Método científico e matéria', 'Como a ciência sabe o que sabe, e do que as coisas são feitas.', [

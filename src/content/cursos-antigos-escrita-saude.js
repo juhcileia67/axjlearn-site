@@ -11,7 +11,7 @@ module.exports = [
   ementa: 'Produção e revisão de texto para a vida real: pensar antes de escrever, frases claras, parágrafos que respiram, coesão, pontuação a serviço do sentido, corte de excesso, vocabulário preciso, mensagens de trabalho, registro formal e informal, argumentação com evidência, história curta, revisão do próprio texto com checklist e análise, e publicação com portfólio — sempre preservando a voz de quem escreve.',
   objetivos: ['Planejar ideia, público e objetivo antes da primeira frase', 'Escrever frases e parágrafos claros, coesos e bem pontuados', 'Revisar cortando excesso e escolhendo palavras precisas sem perder a própria voz', 'Adaptar o registro a mensagens de trabalho, textos formais e informais', 'Argumentar com evidência e contar uma história curta com começo, meio e fim', 'Revisar o próprio texto com checklist, publicar e montar um portfólio de escrita'],
   pre: ['ler e escrever frases simples em português', 'ter um caderno ou editor de texto para praticar'],
-  cargaHoras: 14, refs: ['wikilivros', 'wikipedia', 'wikiversidade'],
+  cargaHoras: 14, refs: ['bncc', 'portal-professor', 'educapes', 'dominio-publico', 'wikilivros', 'wikipedia'],
   keywords: ['escrita', 'texto', 'redação', 'revisão', 'coesão', 'pontuação', 'argumento', 'história', 'portfólio'],
   modules: [
     M('Pensar antes de escrever', 'Ideia, público e frase clara: a base de qualquer texto.', [

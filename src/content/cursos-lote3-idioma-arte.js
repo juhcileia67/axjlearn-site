@@ -222,7 +222,7 @@ module.exports = [
   ementa: 'Desenho para quem acha que não tem dom: material simples e postura, linha solta e controle da mão, observação e contorno, formas geométricas dentro de qualquer objeto, proporção com medidas do próprio desenho, perspectiva de um ponto para rua, quarto e caixa, escala de valores, luz, sombra e volume, textura e hachura, rosto com proporções reais, corpo como manequim de formas, e projeto final montado com prática diária curta de quinze minutos. Cada aula tem exercício desenhável no mesmo dia, com lápis e papel comum.',
   objetivos: ['Segurar o lápis e fazer linha solta, reta e curva sem apertar o papel', 'Observar antes de desenhar, medindo com o olho e com o lápis', 'Quebrar qualquer objeto em esfera, caixa, cilindro e cone', 'Proporcionar rosto e corpo usando a cabeça como medida', 'Desenhar rua, quarto e caixa em perspectiva de um ponto', 'Criar volume com luz, sombra, meio-tom e reflexo', 'Montar um projeto final e manter prática diária curta sem travar'],
   pre: ['nenhum — começa do zero', 'lápis comum, borracha macia e papel sem pauta ou caderno de desenho'],
-  cargaHoras: 20, refs: ['wikilivros', 'wikimedia-commons', 'wikipedia'],
+  cargaHoras: 20, refs: ['bncc', 'portal-professor', 'educapes', 'wikimedia-commons', 'dominio-publico', 'wikilivros'],
   keywords: ['desenho', 'traço', 'observação', 'perspectiva', 'luz e sombra', 'rosto', 'corpo', 'projeto'],
   modules: [
     M('Traço e observação', 'Mão solta, olho treinado e o contorno das coisas como elas são.', [
